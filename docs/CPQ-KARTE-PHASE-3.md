@@ -3,16 +3,17 @@
 Stand: 03.12.2026. Betrifft nur den Test-Account 149288845. Im Portal
 2368160 ist nichts geändert.
 
-**Noch nicht bewiesen:** Die Functions sind hochgeladen und gebaut, aber noch
-nie gelaufen. Auslösen kann sie nur ein Klick in der Karte. Was die Tests
-abdecken, ist die Logik gegen eine nachgestellte HubSpot-API, nicht HubSpot
-selbst. Der Abschnitt „So prüfst du es“ ist deshalb der eigentliche Abschluss.
+**Geprüft am 03.12.2026 von Sven im Test-Account (Build 10):** „Demo
+einrichten“ hat Feld und Produkte angelegt. „Angebot erstellen“ hat 5 Line
+Items, den Betrag 15.319,44 € und ein veröffentlichtes Angebot erzeugt, die
+Karte zeigt „Versandbereit“. Noch nicht geprüft: der Link „Angebot öffnen“
+in der Karte (Build 11) und der Weg mit Rabatt über 10 %.
 
 ## Was sich geändert hat
 
 | Was | Wert |
 |---|---|
-| Build | 10, erfolgreich, ausgeliefert (Build 8: Absender fehlte; Build 9: HubSpot lehnte das Veröffentlichen direkt nach dem Anlegen ab) |
+| Build | 11, erfolgreich, ausgeliefert (Build 8: Absender fehlte; Build 9: HubSpot lehnte das Veröffentlichen direkt nach dem Anlegen ab; Build 10: veröffentlicht, Link fehlte in der Karte) |
 | App | neu installiert, weil sie mehr Berechtigungen braucht |
 | Functions | `cpq_load`, `cpq_setup`, `cpq_create` |
 | Feldgruppe am Deal | `cpq_demo` („CPQ-Demo“), angelegt über die API |
@@ -45,7 +46,7 @@ deshalb kann Claude das Ergebnis nicht per API nachprüfen.
 | `cpq-demo/scripts/build-functions.mjs` | baut je Function eine Datei, damit Karte und Server dieselben Preisregeln nutzen |
 | `cpq-demo/src/app/functions/Cpq*.js` | **generiert**, nicht von Hand ändern. `npm test` schlägt fehl, wenn sie veraltet sind |
 | `cpq-demo/src/app/cards/cpq/backend.js` | Verbindung der Karte zu den Functions |
-| `cpq-demo/tests/service.test.mjs`, `backend.test.mjs` | 37 neue Tests, insgesamt 130 |
+| `cpq-demo/tests/service.test.mjs`, `backend.test.mjs` | 38 neue Tests, insgesamt 131 |
 
 ## Was ein Klick auf „Angebot erstellen“ tut
 
@@ -60,7 +61,10 @@ deshalb kann Claude das Ergebnis nicht per API nachprüfen.
    Tage. Absender ist die erfundene „Beispiel Ladetechnik GmbH“ mit
    `vertrieb@example.com`; ohne Firma und E-Mail veröffentlicht HubSpot nicht. Titel „Ladeinfrastruktur {Dealname}, Version n“.
 5. Ohne Freigabepflicht und mit Kontakt am Deal wird das Angebot
-   veröffentlicht, die Karte zeigt den Link.
+   veröffentlicht. HubSpot lehnt das direkt nach dem Anlegen mitunter ab;
+   dann wartet die Function 2,5 Sekunden und versucht es einmal neu. Den Link
+   trägt HubSpot kurz danach ein; fehlt er noch, lädt die Karte ihn beim
+   nächsten Öffnen nach.
 6. Betrag des Deals = Vertragswert. Die Konfiguration wird im Feld
    `cpq_configuration` gespeichert und beim nächsten Öffnen geladen.
 
@@ -108,3 +112,14 @@ nennt auch den Link zu den Protokollen in HubSpot.
   Positionen am Deal.
 - Feld `cpq_configuration` und Gruppe `cpq_demo`: Einstellungen →
   Eigenschaften → Deal-Eigenschaften.
+
+## Aus den Versuchen übrig
+
+Am Deal „Test - Neues Objekt (Deal)“ liegen Entwürfe aus Build 8 und 9. Die
+Karte löscht keine Angebote. Von Hand entfernen, wenn sie stören.
+
+## Ausnahme in CLAUDE.md
+
+Für diese Phase stand in `CLAUDE.md` eine befristete Ausnahme für Endpunkte
+unter `/crm/v3/objects/` im Test-Account. Sie ist wieder entfernt; die Datei
+entspricht dem Stand vor der Ausnahme (Commit cc1f94b).

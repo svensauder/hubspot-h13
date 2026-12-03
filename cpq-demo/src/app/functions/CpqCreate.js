@@ -576,6 +576,10 @@ var QUOTE_SENDER = {
   hs_sender_lastname: "Vertrieb",
   hs_sender_email: "vertrieb@example.com"
 };
+var readQuoteLink = async (api, quoteId) => {
+  const quote = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
+  return quote.properties?.hs_quote_link || null;
+};
 var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function publishQuote(api, quoteId, wait) {
   const path = `/crm/v3/objects/quotes/${quoteId}`;
@@ -660,8 +664,11 @@ async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new D
   } else if (quoteId) {
     try {
       await publishQuote(api, quoteId, wait);
-      const published = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
-      quoteLink = published.properties?.hs_quote_link ?? null;
+      quoteLink = await readQuoteLink(api, quoteId);
+      if (!quoteLink) {
+        await wait(1500);
+        quoteLink = await readQuoteLink(api, quoteId);
+      }
       status = "ready";
     } catch (error) {
       warnings.push(`Das Angebot bleibt ein Entwurf: ${error.message}`);

@@ -267,13 +267,24 @@ async function loadState(api, dealId) {
   const properties = setup.propertyReady ? `${CONFIG_PROPERTY},dealname` : "dealname";
   const deal = await api.get(`/crm/v3/objects/deals/${dealId}?properties=${properties}`);
   const saved = parseSaved(deal.properties?.[CONFIG_PROPERTY]);
+  let created = saved?.created ?? null;
+  if (created?.status === "ready" && created.quoteId && !created.quoteLink) {
+    try {
+      created = { ...created, quoteLink: await readQuoteLink(api, created.quoteId) };
+    } catch {
+    }
+  }
   return {
     setup,
     dealName: deal.properties?.dealname ?? "",
     config: saved?.config ?? null,
-    created: saved?.created ?? null
+    created
   };
 }
+var readQuoteLink = async (api, quoteId) => {
+  const quote = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
+  return quote.properties?.hs_quote_link || null;
+};
 
 // functions-src/load.js
 var main = handler("cpq_load", ({ api, dealId }) => loadState(api, dealId()));

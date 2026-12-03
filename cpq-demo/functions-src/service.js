@@ -130,11 +130,20 @@ export async function loadState(api, dealId) {
   const properties = setup.propertyReady ? `${CONFIG_PROPERTY},dealname` : "dealname";
   const deal = await api.get(`/crm/v3/objects/deals/${dealId}?properties=${properties}`);
   const saved = parseSaved(deal.properties?.[CONFIG_PROPERTY]);
+  let created = saved?.created ?? null;
+  // Fehlte der Link beim Erstellen noch, wird er beim Öffnen nachgeladen.
+  if (created?.status === "ready" && created.quoteId && !created.quoteLink) {
+    try {
+      created = { ...created, quoteLink: await readQuoteLink(api, created.quoteId) };
+    } catch {
+      // Ohne Link bleibt das Ergebnis trotzdem lesbar.
+    }
+  }
   return {
     setup,
     dealName: deal.properties?.dealname ?? "",
     config: saved?.config ?? null,
-    created: saved?.created ?? null,
+    created,
   };
 }
 
@@ -163,6 +172,11 @@ export const QUOTE_SENDER = {
   hs_sender_firstname: "Demo",
   hs_sender_lastname: "Vertrieb",
   hs_sender_email: "vertrieb@example.com",
+};
+
+const readQuoteLink = async (api, quoteId) => {
+  const quote = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
+  return quote.properties?.hs_quote_link || null;
 };
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -268,8 +282,12 @@ export async function createQuote(api, dealId, inputConfig, now = new Date(), wa
   } else if (quoteId) {
     try {
       await publishQuote(api, quoteId, wait);
-      const published = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
-      quoteLink = published.properties?.hs_quote_link ?? null;
+      quoteLink = await readQuoteLink(api, quoteId);
+      if (!quoteLink) {
+        // HubSpot trägt den Link kurz nach dem Veröffentlichen ein.
+        await wait(1500);
+        quoteLink = await readQuoteLink(api, quoteId);
+      }
       status = "ready";
     } catch (error) {
       warnings.push(`Das Angebot bleibt ein Entwurf: ${error.message}`);

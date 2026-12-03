@@ -595,7 +595,7 @@ const STATUS = {
     title: "Angebot ist erstellt",
     variant: "success",
     tag: "Versandbereit",
-    text: "Das Angebot ist veröffentlicht. Den Link kannst du an den Kunden geben.",
+    text: "Das Angebot ist veröffentlicht.",
   },
   draft: {
     title: "Angebot liegt als Entwurf am Deal",
@@ -631,7 +631,11 @@ const ResultView = ({ result, created }) => {
         <Flex direction="column" gap="small" align="start">
           <Text>{status.text}</Text>
           <Tag variant={status.variant}>{status.tag}</Tag>
-          {created.quoteLink ? <Link href={created.quoteLink}>Angebot öffnen</Link> : null}
+          {created.quoteLink ? (
+            <Link href={created.quoteLink}>Angebot öffnen</Link>
+          ) : created.status === "ready" ? (
+            <Text variant="microcopy">Der Link steht am Angebot in der rechten Spalte. Nach dem Neuladen der Seite auch hier.</Text>
+          ) : null}
         </Flex>
       </Alert>
       {created.status === "waiting" ? (

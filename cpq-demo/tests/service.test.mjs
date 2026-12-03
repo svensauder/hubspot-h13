@@ -123,6 +123,14 @@ describe("Laden", () => {
     assert.equal(state.dealName, "Parkhaus Nordkai");
   });
 
+  it("lädt den Link nach, wenn er beim Erstellen noch fehlte", async () => {
+    const saved = { v: 1, config: defaultConfig(), created: { version: 1, status: "ready", quoteId: "4711", quoteLink: null } };
+    const state = await loadState(fakeApi({ saved }), "77");
+    assert.equal(state.created.quoteLink, "https://example.invalid/angebot");
+    const failing = fakeApi({ saved, fail: { "GET /crm/v3/objects/quotes/": new ApiError(404, "weg") } });
+    assert.equal((await loadState(failing, "77")).created.quoteLink, null);
+  });
+
   it("ohne Feld fragt es das Feld nicht ab und liefert nichts Gespeichertes", async () => {
     const api = fakeApi({ property: false });
     const state = await loadState(api, "77");
