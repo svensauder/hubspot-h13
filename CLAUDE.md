@@ -10,6 +10,12 @@ Dieses Repo dokumentiert die HubSpot-Konfiguration von Hangar-13
   Endpunkten unter `/crm/v3/objects/`, keine Listenmitglieder, keine
   Formular-Einsendungen, keine E-Mails, keine Nachrichten. Zeigt ein Aufruf
   doch personenbezogene Daten, abbrechen und dem Nutzer Bescheid geben.
+- **Befristete Ausnahme (von Sven am 03.12.2026, nur für Phase 3 der
+  CPQ-Karte):** Im Developer-Test-Account 149288845 darf Claude Endpunkte
+  unter `/crm/v3/objects/` für Produkte, Line Items, Angebote,
+  Angebotsvorlagen und den Demo-Deal aufrufen. Dort liegen nur erfundene
+  Daten. Für Portal 2368160 gilt die Regel unverändert. Die Ausnahme wird am
+  Ende von Phase 3 wieder entfernt.
 - Erlaubt ist zusätzlich der Bereich `content`: Blog-Beiträge und Seiten der
   Website lesen, Blog-Beiträge als Entwurf anlegen und ändern.
 - Den Zugriff nicht erweitern und nicht um Erweiterung bitten, außer der
