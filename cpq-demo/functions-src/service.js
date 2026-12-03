@@ -156,6 +156,15 @@ export const lineItemProperties = (line, config, productId) => ({
 
 const isoDate = (date) => date.toISOString().slice(0, 10);
 
+// Absender des Angebots. HubSpot veröffentlicht nur mit Firma und E-Mail.
+// Erfunden wie der Katalog; example.com ist für Beispiele reserviert.
+export const QUOTE_SENDER = {
+  hs_sender_company_name: "Beispiel Ladetechnik GmbH",
+  hs_sender_firstname: "Demo",
+  hs_sender_lastname: "Vertrieb",
+  hs_sender_email: "vertrieb@example.com",
+};
+
 export async function createQuote(api, dealId, inputConfig, now = new Date()) {
   const result = calculate(inputConfig);
   if (!result.canCreate) {
@@ -216,6 +225,7 @@ export async function createQuote(api, dealId, inputConfig, now = new Date()) {
         hs_title: title,
         hs_expiration_date: isoDate(expires),
         hs_template_type: "CPQ_QUOTE",
+        ...QUOTE_SENDER,
       },
       associations: [
         assoc(dealId, ASSOC.quoteToDeal),

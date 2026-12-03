@@ -12,7 +12,7 @@ selbst. Der Abschnitt „So prüfst du es“ ist deshalb der eigentliche Abschlu
 
 | Was | Wert |
 |---|---|
-| Build | 8, erfolgreich, ausgeliefert |
+| Build | 9, erfolgreich, ausgeliefert (Build 8: Angebot blieb Entwurf, weil der Absender fehlte) |
 | App | neu installiert, weil sie mehr Berechtigungen braucht |
 | Functions | `cpq_load`, `cpq_setup`, `cpq_create` |
 | Feldgruppe am Deal | `cpq_demo` („CPQ-Demo“), angelegt über die API |
@@ -57,7 +57,8 @@ deshalb kann Claude das Ergebnis nicht per API nachprüfen.
    Demo-Produkten. Der Einzelpreis enthält Staffel, Laufzeit und Paket. Der
    Sonderrabatt steht als Rabatt in Prozent an den einmaligen Positionen.
 4. Ein Angebot entsteht mit eigenen Line Items, Deal und Kontakt. Gültig 30
-   Tage. Titel „Ladeinfrastruktur {Dealname}, Version n“.
+   Tage. Absender ist die erfundene „Beispiel Ladetechnik GmbH“ mit
+   `vertrieb@example.com`; ohne Firma und E-Mail veröffentlicht HubSpot nicht. Titel „Ladeinfrastruktur {Dealname}, Version n“.
 5. Ohne Freigabepflicht und mit Kontakt am Deal wird das Angebot
    veröffentlicht, die Karte zeigt den Link.
 6. Betrag des Deals = Vertragswert. Die Konfiguration wird im Feld

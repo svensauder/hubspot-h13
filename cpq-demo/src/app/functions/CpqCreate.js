@@ -570,6 +570,12 @@ var lineItemProperties = (line, config, productId) => ({
   ...line.billing === "monthly" ? { recurringbillingfrequency: "monthly", hs_recurring_billing_period: `P${config.termMonths}M` } : config.discountPercent > 0 ? { hs_discount_percentage: String(config.discountPercent) } : {}
 });
 var isoDate = (date) => date.toISOString().slice(0, 10);
+var QUOTE_SENDER = {
+  hs_sender_company_name: "Beispiel Ladetechnik GmbH",
+  hs_sender_firstname: "Demo",
+  hs_sender_lastname: "Vertrieb",
+  hs_sender_email: "vertrieb@example.com"
+};
 async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new Date()) {
   const result = calculate(inputConfig);
   if (!result.canCreate) {
@@ -619,7 +625,8 @@ async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new D
       properties: {
         hs_title: title,
         hs_expiration_date: isoDate(expires),
-        hs_template_type: "CPQ_QUOTE"
+        hs_template_type: "CPQ_QUOTE",
+        ...QUOTE_SENDER
       },
       associations: [
         assoc(dealId, ASSOC.quoteToDeal),

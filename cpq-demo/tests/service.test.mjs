@@ -157,6 +157,10 @@ describe("Erstellen", () => {
       hs_title: "Ladeinfrastruktur Parkhaus Nordkai, Version 1",
       hs_expiration_date: "2027-01-02",
       hs_template_type: "CPQ_QUOTE",
+      hs_sender_company_name: "Beispiel Ladetechnik GmbH",
+      hs_sender_firstname: "Demo",
+      hs_sender_lastname: "Vertrieb",
+      hs_sender_email: "vertrieb@example.com",
     });
     const types = quote.associations.map((a) => a.types[0].associationTypeId);
     assert.deepEqual(types, [64, 67, 67, 67, 67, 67, 69]);
