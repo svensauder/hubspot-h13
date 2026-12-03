@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {
   createRenderer, React, textOf, plain,
   Accordion, Alert, Button, Checkbox, Heading, ProgressBar,
-  StepIndicator, StepperInput, TableCell, TableRow, Tag, Text, TextArea, ToggleGroup,
+  StepIndicator, StepperInput, TableCell, TableHeader, TableRow, Tag, Text, TextArea, ToggleGroup,
 } from "./helpers.mjs";
 import { Configurator } from "../src/app/cards/cpq/Configurator.jsx";
 
@@ -346,6 +346,10 @@ describe("Aufbau für die mittlere Spalte", () => {
     const cell = c.byName(StepperInput, "quantity-ac11");
     assert.equal(cell.props.value, 8);
     assert.ok(c.r.findAll(TableCell).some((x) => x.props.width === 130), "Mengenspalte hat feste Breite");
+    for (const x of [...c.r.findAll(TableCell), ...c.r.findAll(TableHeader)]) {
+      assert.ok(x.props.width === undefined || typeof x.props.width === "number",
+        "keine Breite min oder max: beides lässt die Zahl im Mengenfeld verschwinden");
+    }
     for (const input of c.r.findAll(StepperInput)) {
       assert.equal(input.props.label, "", "Beschriftung steht in der Spalte, nicht am Feld");
       assert.equal(input.props.description, undefined);

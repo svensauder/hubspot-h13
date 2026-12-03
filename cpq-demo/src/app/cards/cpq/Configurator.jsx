@@ -216,9 +216,10 @@ const Positions = ({ result }) => {
 
 // Mengen stehen in einer Tabelle: Name und Beschreibung bekommen die Breite,
 // das Mengenfeld bleibt schmal. Als Beschriftung des Felds dient die Spalte.
-// Feste Breiten in Pixeln für die drei rechten Spalten; den Rest bekommt die
-// Position. Mit width="min" drückt die Tabelle das Mengenfeld so weit
-// zusammen, dass die Zahl nicht mehr zu sehen ist.
+// Feste Breiten in Pixeln für die drei rechten Spalten, keine Angabe für die
+// Position. Im Browser geprüft (Build 5). Nicht ändern, ohne nachzusehen:
+// Mit width="min" an der Mengenspalte oder width="max" an der Position
+// drückt die Tabelle das Mengenfeld zusammen und die Zahl verschwindet.
 const COL = { price: 110, quantity: 130, total: 110 };
 
 // Zahl und Einheit bleiben zusammen: „11 kW“ bricht nicht um.
@@ -228,7 +229,7 @@ const QuantityTable = ({ children }) => (
   <Table density="condensed">
     <TableHead>
       <TableRow>
-        <TableHeader width="max">Position</TableHeader>
+        <TableHeader>Position</TableHeader>
         <TableHeader align="right" width={COL.price}>Stückpreis</TableHeader>
         <TableHeader width={COL.quantity}>Menge</TableHeader>
         <TableHeader align="right" width={COL.total}>Summe</TableHeader>
@@ -243,7 +244,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
   const line = findLine(result, productKey);
   return (
     <TableRow>
-      <TableCell width="max">
+      <TableCell>
         <Flex direction="column" gap="flush">
           <Text format={{ fontWeight: "demibold" }}>{keepUnits(product.name)}</Text>
           <Text variant="microcopy">{lockedReason ?? product.description}</Text>
@@ -279,7 +280,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
 
 const ControllerRow = ({ reasons }) => (
   <TableRow>
-    <TableCell width="max">
+    <TableCell>
       <Flex direction="column" gap="flush">
         <Text format={{ fontWeight: "demibold" }}>{PRODUCTS.controller.name}</Text>
         <Text variant="microcopy">{PRODUCTS.controller.description}</Text>

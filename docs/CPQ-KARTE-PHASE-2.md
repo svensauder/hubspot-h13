@@ -7,7 +7,7 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 
 | Was | Wert |
 |---|---|
-| Build | 6, erfolgreich, ausgeliefert (Build 2 bis 5 waren frühere Fassungen der Oberfläche) |
+| Build | 7, erfolgreich, ausgeliefert (Build 2 bis 6 waren frühere Fassungen der Oberfläche) |
 | Karte | „Angebot konfigurieren“ zeigt jetzt den Konfigurator statt des Platzhalters |
 | Scopes, App, Tab | unverändert |
 
@@ -109,8 +109,17 @@ Die Zahl im Mengenfeld ist sichtbar, die drei Kacheln sind gleich hoch.
 |---|---|---|
 | „Wallbox AC 11 kW“ bricht vor „kW“ um, die Spalte Position bleibt schmal | die Tabelle verteilt freie Breite weiter auf alle Spalten | Spalte Position mit `width="max"`; geschütztes Leerzeichen zwischen Zahl und Einheit |
 
-Offen nach Build 6: ob die Spalte Position jetzt breiter ist. Das ist ein
-Schönheitspunkt; der Ablauf funktioniert auch ohne.
+### Build 6 war ein Rückschritt, Build 7 nimmt ihn zurück
+
+`width="max"` an der Spalte Position hat die Mengenspalte wieder
+zusammengedrückt: Die Zahl im Mengenfeld war nicht mehr zu sehen. Build 7
+stellt die Spaltenbreiten von Build 5 wieder her und behält nur das geschützte
+Leerzeichen zwischen Zahl und Einheit.
+
+Regel für die Mengentabelle: feste Pixelbreiten für Stückpreis, Menge und
+Summe, keine Angabe für die Position, nie `min` oder `max`. Ein Test prüft
+das. Die Spalte Position bleibt dadurch schmaler als nötig; das ist mit den
+Bausteinen nicht sicher zu ändern.
 
 ## Prüfen im Test-Account (5 Minuten)
 
