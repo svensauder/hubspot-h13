@@ -140,6 +140,23 @@ entsteht nichts.
 - **Breite des Tabs.** Die mittlere Spalte ist schmal. Wenn die Tabelle der
   Positionen nicht passt, wandert sie in ein seitliches Fenster (Panel).
 
+## Umgebung für den Bau
+
+Gebaut wird in einer eigenen Cloud-Umgebung „HubSpot CPQ-Demo“, nicht in der
+Umgebung „HubSpot“. Grund: Die Umgebung „HubSpot“ ersetzt bei jedem Aufruf von
+`api.hubapi.com` die Anmeldung durch den Service-Schlüssel von Portal 2368160.
+Die CLI würde dort gegen das Starter-Portal laufen.
+
+- Erlaubte Hosts: `api.hubapi.com`, `developers.hubspot.com` (Entwicklerdoku).
+- Kein hinterlegter Schlüssel für Portal 2368160. `./scripts/snapshot.py`
+  läuft dort deshalb nicht und wird in diesen Sessions ausgelassen.
+- Das Setup-Skript installiert die HubSpot-CLI 8.19.0.
+- Sven trägt in den Einstellungen der Umgebung zwei Variablen ein:
+  `HUBSPOT_PERSONAL_ACCESS_KEY` und `HUBSPOT_ACCOUNT_ID` (ID des
+  Developer-Accounts). Die CLI liest beide mit der Option `--use-env`.
+- Die Regeln aus `CLAUDE.md` gelten weiter. Im Developer-Account liegen nur
+  erfundene Demo-Daten.
+
 ## Demo-Drehbuch (Entwurf)
 
 1. Deal öffnen, Tab „Angebot konfigurieren“: Preis steht schon da.
