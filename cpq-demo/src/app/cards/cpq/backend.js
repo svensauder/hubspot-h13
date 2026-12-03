@@ -15,5 +15,6 @@ export function createBackend(serverless) {
     load: () => call("cpq_load"),
     setup: () => call("cpq_setup"),
     create: (config) => call("cpq_create", { config }),
+    approve: () => call("cpq_approve"),
   };
 }

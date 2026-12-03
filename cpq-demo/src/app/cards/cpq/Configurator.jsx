@@ -617,8 +617,15 @@ const STATUS = {
   },
 };
 
-const ResultView = ({ result, created }) => {
-  const status = STATUS[created.status] ?? STATUS.draft;
+const APPROVED = {
+  ...STATUS.ready,
+  title: "Angebot ist freigegeben",
+  tag: "Freigegeben",
+  text: "Die Vertriebsleitung hat den Rabatt freigegeben. Das Angebot ist veröffentlicht.",
+};
+
+const ResultView = ({ result, created, busy, onApprove }) => {
+  const status = created.approved && created.status === "ready" ? APPROVED : STATUS[created.status] ?? STATUS.draft;
   const warnings = created.warnings ?? [];
   return (
     <Flex direction="column" gap="large">
@@ -639,8 +646,16 @@ const ResultView = ({ result, created }) => {
         </Flex>
       </Alert>
       {created.status === "waiting" ? (
-        <Alert title="Freigabe folgt im nächsten Ausbauschritt" variant="info">
-          Die Aufgabe für die Vertriebsleitung und der Knopf zum Freigeben sind noch nicht gebaut.
+        <Alert title="Nur in der Demo" variant="info">
+          <Flex direction="column" gap="small" align="start">
+            <Text>
+              Spiele die Vertriebsleitung und gib den Rabatt frei. Im echten Betrieb sieht diesen Knopf nur, wer
+              freigeben darf.
+            </Text>
+            <Button size="sm" variant="secondary" disabled={busy === "approve"} onClick={onApprove}>
+              {busy === "approve" ? "Wird freigegeben …" : "Als Vertriebsleitung freigeben"}
+            </Button>
+          </Flex>
         </Alert>
       ) : null}
       {warnings.length > 0 ? (
@@ -663,6 +678,11 @@ const ResultView = ({ result, created }) => {
               Angebot „{created.title}“ {created.status === "ready" ? "mit Link zum Versenden" : "als Entwurf"}
             </Text>
           )}
+          {created.taskSubject ? (
+            <Text>
+              Aufgabe „{created.taskSubject}“ für die Vertriebsleitung{created.approved ? " (erledigt)" : ""}
+            </Text>
+          ) : null}
           <Text>Konfiguration am Deal gespeichert, damit du sie später ändern kannst</Text>
         </List>
       </Section>
@@ -675,7 +695,9 @@ const ResultView = ({ result, created }) => {
 
 const missingText = (setup) => {
   const parts = [];
-  if (!setup.propertyReady) parts.push("das Deal-Feld „CPQ-Konfiguration“");
+  const fields = setup.missingProperties ?? (setup.propertyReady ? [] : ["CPQ-Konfiguration"]);
+  if (fields.length === 1) parts.push(`das Deal-Feld „${fields[0]}“`);
+  if (fields.length > 1) parts.push(`die Deal-Felder ${fields.map((f) => `„${f}“`).join(" und ")}`);
   const products = setup.productsExpected - setup.productsFound;
   if (products > 0) parts.push(`${products} von ${setup.productsExpected} Demo-Produkten`);
   return parts.join(" und ");
@@ -730,6 +752,21 @@ export const Configurator = ({ backend = null, onChanged = null }) => {
     }
   };
 
+  const approve = async () => {
+    if (!backend) {
+      dispatch({ type: "created", created: { ...created, status: "ready", approved: true } });
+      return;
+    }
+    dispatch({ type: "busy", what: "approve" });
+    try {
+      const body = await backend.approve();
+      dispatch({ type: "created", created: body.created });
+      if (onChanged) onChanged();
+    } catch (failure) {
+      dispatch({ type: "failed", error: failure?.message });
+    }
+  };
+
   const create = async () => {
     setRulesOpen(null);
     if (!result.canCreate) return;
@@ -764,7 +801,7 @@ export const Configurator = ({ backend = null, onChanged = null }) => {
       {setupMissing ? (
         <Alert title="Die Demo ist in diesem Account noch nicht eingerichtet" variant="warning">
           <Flex direction="column" gap="small" align="start">
-            <Text>Es fehlen {missingText(setup)}. Ein Klick legt sie an. Alle Daten sind erfunden.</Text>
+            <Text>Es fehlt noch: {missingText(setup)}. Ein Klick legt es an. Alle Daten sind erfunden.</Text>
             <Button size="sm" disabled={busy === "setup"} onClick={runSetup}>
               {busy === "setup" ? "Wird eingerichtet …" : "Demo einrichten"}
             </Button>
@@ -788,7 +825,7 @@ export const Configurator = ({ backend = null, onChanged = null }) => {
       <Stats result={result} />
       <Divider />
       {created ? (
-        <ResultView result={result} created={created} />
+        <ResultView result={result} created={created} busy={busy} onApprove={approve} />
       ) : (
         <StepView result={result} dispatch={dispatch} />
       )}

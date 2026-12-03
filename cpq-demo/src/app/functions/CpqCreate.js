@@ -529,8 +529,9 @@ function calculate(input) {
 
 // functions-src/service.js
 var CONFIG_PROPERTY = "cpq_configuration";
+var APPROVAL_PROPERTY = "cpq_approval_status";
 var QUOTE_VALID_DAYS = 30;
-var ASSOC = { lineItemToDeal: 20, quoteToDeal: 64, quoteToLineItem: 67, quoteToContact: 69 };
+var ASSOC = { lineItemToDeal: 20, quoteToDeal: 64, quoteToLineItem: 67, quoteToContact: 69, taskToDeal: 216 };
 var assoc = (id, typeId) => ({
   to: { id: String(id) },
   types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: typeId }]
@@ -580,6 +581,14 @@ var readQuoteLink = async (api, quoteId) => {
   const quote = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
   return quote.properties?.hs_quote_link || null;
 };
+var FREE_DISCOUNT = RULES.discount.freeLimit;
+async function setApprovalStatus(api, dealId, value, warnings) {
+  try {
+    await api.patch(`/crm/v3/objects/deals/${dealId}`, { properties: { [APPROVAL_PROPERTY]: value } });
+  } catch (error) {
+    warnings.push(`Der Freigabestatus am Deal lie\xDF sich nicht setzen: ${error.message}`);
+  }
+}
 var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function publishQuote(api, quoteId, wait) {
   const path = `/crm/v3/objects/quotes/${quoteId}`;
@@ -602,7 +611,7 @@ async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new D
   const lines = [...result.lines.once, ...result.lines.monthly];
   const warnings = [];
   const deal = await api.get(
-    `/crm/v3/objects/deals/${dealId}?properties=${CONFIG_PROPERTY},dealname&associations=contacts`
+    `/crm/v3/objects/deals/${dealId}?properties=${CONFIG_PROPERTY},dealname,hubspot_owner_id&associations=contacts`
   );
   const previous = parseSaved(deal.properties?.[CONFIG_PROPERTY]);
   const contactIds = [...new Set((deal.associations?.contacts?.results ?? []).map((c) => String(c.id)))];
@@ -619,6 +628,18 @@ async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new D
       await api.post("/crm/v3/objects/line_items/batch/archive", { inputs: oldIds.map((id) => ({ id: String(id) })) });
     } catch (error) {
       warnings.push(`Alte Positionen lie\xDFen sich nicht entfernen: ${error.message}`);
+    }
+  }
+  if (previous?.created?.status === "waiting" && previous.created.taskId) {
+    try {
+      await api.patch(`/crm/v3/objects/tasks/${previous.created.taskId}`, {
+        properties: {
+          hs_task_status: "COMPLETED",
+          hs_task_body: "\xDCberholt: Die Konfiguration wurde ge\xE4ndert und ein neues Angebot erstellt."
+        }
+      });
+    } catch (error) {
+      warnings.push(`Die alte Freigabe-Aufgabe lie\xDF sich nicht schlie\xDFen: ${error.message}`);
     }
   }
   const inputs = (associations) => lines.map((line) => ({
@@ -657,8 +678,33 @@ async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new D
   } catch (error) {
     warnings.push(`Das Angebot lie\xDF sich nicht anlegen: ${error.message}`);
   }
+  let taskId = null;
+  let taskSubject = null;
   if (quoteId && result.approval.needed) {
     status = "waiting";
+    if (contactIds.length === 0) {
+      warnings.push("Am Deal h\xE4ngt kein Kontakt. Ohne Kontakt l\xE4sst sich das Angebot nach der Freigabe nicht ver\xF6ffentlichen.");
+    }
+    taskSubject = `Rabatt ${config.discountPercent} % freigeben: ${dealName}`;
+    try {
+      const ownerId = deal.properties?.hubspot_owner_id;
+      const task = await api.post("/crm/v3/objects/tasks", {
+        properties: {
+          hs_task_subject: taskSubject,
+          hs_task_body: `Angebot \u201E${title}\u201C wartet auf Freigabe. Rabatt ${config.discountPercent} % auf Einmalpreise, frei sind ${FREE_DISCOUNT} %. Begr\xFCndung: ${config.discountReason}`,
+          hs_task_status: "NOT_STARTED",
+          hs_task_priority: "HIGH",
+          hs_task_type: "TODO",
+          hs_timestamp: now.toISOString(),
+          ...ownerId ? { hubspot_owner_id: String(ownerId) } : {}
+        },
+        associations: [assoc(dealId, ASSOC.taskToDeal)]
+      });
+      taskId = task.id;
+    } catch (error) {
+      taskSubject = null;
+      warnings.push(`Die Aufgabe f\xFCr die Freigabe lie\xDF sich nicht anlegen: ${error.message}`);
+    }
   } else if (quoteId && contactIds.length === 0) {
     warnings.push("Am Deal h\xE4ngt kein Kontakt. Das Angebot bleibt deshalb ein Entwurf.");
   } else if (quoteId) {
@@ -685,8 +731,12 @@ async function createQuote(api, dealId, inputConfig, now = /* @__PURE__ */ new D
     amount: result.totals.contractValue,
     termMonths: config.termMonths,
     discountPercent: config.discountPercent,
+    taskId,
+    taskSubject,
+    approved: false,
     warnings
   };
+  await setApprovalStatus(api, dealId, status === "waiting" ? "pending" : "not_needed", warnings);
   await api.patch(`/crm/v3/objects/deals/${dealId}`, {
     properties: {
       amount: String(result.totals.contractValue),

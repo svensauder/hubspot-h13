@@ -30,6 +30,9 @@ export const previewCreated = (result) => ({
   amount: result.totals.contractValue,
   termMonths: result.config.termMonths,
   discountPercent: result.config.discountPercent,
+  taskId: null,
+  taskSubject: result.approval.needed ? `Rabatt ${result.config.discountPercent} % freigeben` : null,
+  approved: false,
   warnings: [],
 });
 

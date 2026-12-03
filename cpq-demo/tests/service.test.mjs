@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 
 import { ApiError } from "../functions-src/hubspot.js";
 import {
-  CONFIG_PROPERTY, createQuote, findProducts, lineItemProperties, loadState, runSetup, setupStatus,
+  APPROVAL_PROPERTY, CONFIG_PROPERTY, approveQuote, createQuote, findProducts, lineItemProperties, loadState, runSetup, setupStatus,
 } from "../functions-src/service.js";
 import { PRODUCTS } from "../src/app/cards/cpq/catalog.js";
 import { calculate, defaultConfig } from "../src/app/cards/cpq/pricing.js";
@@ -20,6 +20,7 @@ const NOW = new Date("2026-12-03T10:00:00Z");
 function fakeApi(options = {}) {
   const state = {
     property: options.property ?? true,
+    missing: options.missing ?? [],
     skus: options.skus ?? ALL_SKUS,
     saved: options.saved ?? null,
     contacts: options.contacts ?? ["901"],
@@ -34,10 +35,15 @@ function fakeApi(options = {}) {
       if (`${method} ${path}`.startsWith(needle)) throw error;
     }
     if (method === "GET" && path.startsWith("/crm/v3/properties/deals/")) {
-      if (!state.property) throw new ApiError(404, "nicht gefunden", path);
+      if (!state.property || state.missing.includes(path.split("/").pop())) throw new ApiError(404, "nicht gefunden", path);
       return { name: CONFIG_PROPERTY };
     }
-    if (path === "/crm/v3/properties/deals") { state.property = true; return {}; }
+    if (path === "/crm/v3/properties/deals") {
+      state.property = true;
+      state.missing = state.missing.filter((name) => name !== body.name);
+      return {};
+    }
+    if (method === "POST" && path === "/crm/v3/objects/tasks") return { id: "8801" };
     if (path === "/crm/v3/objects/products/search") {
       return { results: state.skus.map((sku, i) => ({ id: String(500 + i), properties: { hs_sku: sku } })) };
     }
@@ -48,7 +54,7 @@ function fakeApi(options = {}) {
     if (method === "GET" && path.startsWith("/crm/v3/objects/deals/")) {
       return {
         id: "77",
-        properties: { dealname: state.dealName, [CONFIG_PROPERTY]: state.saved ? JSON.stringify(state.saved) : null },
+        properties: { dealname: state.dealName, hubspot_owner_id: "55", [CONFIG_PROPERTY]: state.saved ? JSON.stringify(state.saved) : null },
         associations: state.contacts.length
           ? { contacts: { results: state.contacts.map((id) => ({ id, type: "deal_to_contact" })) } }
           : undefined,
@@ -70,7 +76,15 @@ const find = (api, method, path) => api.calls.filter((c) => c.method === method 
 describe("Einrichtung", () => {
   it("meldet, was fehlt", async () => {
     const status = await setupStatus(fakeApi({ property: false, skus: ALL_SKUS.slice(0, 3) }));
-    assert.deepEqual(status, { propertyReady: false, productsFound: 3, productsExpected: 16, complete: false });
+    assert.deepEqual(status, {
+      propertyReady: false, missingProperties: ["CPQ-Konfiguration", "CPQ-Freigabestatus"],
+      productsFound: 3, productsExpected: 16, complete: false,
+    });
+    const onlyStatus = await setupStatus(fakeApi({ missing: [APPROVAL_PROPERTY] }));
+    assert.deepEqual(
+      { ready: onlyStatus.propertyReady, missing: onlyStatus.missingProperties, complete: onlyStatus.complete },
+      { ready: true, missing: ["CPQ-Freigabestatus"], complete: false },
+    );
     assert.equal((await setupStatus(fakeApi())).complete, true);
   });
 
@@ -98,6 +112,19 @@ describe("Einrichtung", () => {
     const monthly = products.filter((p) => p.properties.recurringbillingfrequency === "monthly");
     assert.equal(monthly.length, 7);
     assert.ok(products.every((p) => /Erfundenes Beispielprodukt/.test(p.properties.description)));
+  });
+
+  it("legt das Feld für den Freigabestatus als Auswahlliste nach, wenn nur es fehlt", async () => {
+    const api = fakeApi({ missing: [APPROVAL_PROPERTY] });
+    const result = await runSetup(api);
+    assert.equal(result.propertyCreated, true);
+    const posted = api.calls.filter((c) => c.method === "POST" && c.path === "/crm/v3/properties/deals").map((c) => c.body);
+    assert.equal(posted.length, 1);
+    assert.deepEqual(
+      { name: posted[0].name, label: posted[0].label, type: posted[0].type, values: posted[0].options.map((o) => o.value), labels: posted[0].options.map((o) => o.label) },
+      { name: "cpq_approval_status", label: "CPQ-Freigabestatus", type: "enumeration", values: ["not_needed", "pending", "approved"], labels: ["Keine Freigabe nötig", "Wartet auf Freigabe", "Freigegeben"] },
+    );
+    assert.ok(posted[0].description.length > 40);
   });
 
   it("ist mehrfach aufrufbar: legt nur Fehlendes an", async () => {
@@ -174,8 +201,11 @@ describe("Erstellen", () => {
     const types = quote.associations.map((a) => a.types[0].associationTypeId);
     assert.deepEqual(types, [64, 67, 67, 67, 67, 67, 69]);
 
-    const deal = find(api, "PATCH", "/crm/v3/objects/deals/77")[0].body.properties;
+    const patches = find(api, "PATCH", "/crm/v3/objects/deals/77").map((c) => c.body.properties);
+    assert.deepEqual(patches[0], { cpq_approval_status: "not_needed" });
+    const deal = patches[1];
     assert.equal(deal.amount, "15319.44");
+    assert.equal(find(api, "POST", "/crm/v3/objects/tasks").length, 0, "ohne Freigabe keine Aufgabe");
     const saved = JSON.parse(deal.cpq_configuration);
     assert.deepEqual(saved.config, defaultConfig());
     assert.equal(saved.dealLineItemIds.length, 5);
@@ -229,6 +259,50 @@ describe("Erstellen", () => {
     const { created } = await createQuote(api, "77", { ...defaultConfig(), discountPercent: 14, discountReason: "Wettbewerbsangebot liegt vor" }, NOW);
     assert.equal(created.status, "waiting");
     assert.equal(find(api, "PATCH", "/crm/v3/objects/quotes/").length, 0);
+
+    const task = find(api, "POST", "/crm/v3/objects/tasks")[0].body;
+    assert.deepEqual(
+      { subject: task.properties.hs_task_subject, status: task.properties.hs_task_status, prio: task.properties.hs_task_priority, owner: task.properties.hubspot_owner_id, due: task.properties.hs_timestamp },
+      { subject: "Rabatt 14 % freigeben: Parkhaus Nordkai", status: "NOT_STARTED", prio: "HIGH", owner: "55", due: "2026-12-03T10:00:00.000Z" },
+    );
+    assert.match(task.properties.hs_task_body, /Begründung: Wettbewerbsangebot liegt vor/);
+    assert.deepEqual(task.associations, [{ to: { id: "77" }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: 216 }] }]);
+    assert.deepEqual(
+      { taskId: created.taskId, subject: created.taskSubject, approved: created.approved },
+      { taskId: "8801", subject: "Rabatt 14 % freigeben: Parkhaus Nordkai", approved: false },
+    );
+    assert.deepEqual(find(api, "PATCH", "/crm/v3/objects/deals/77")[0].body.properties, { cpq_approval_status: "pending" });
+  });
+
+  it("lässt sich die Aufgabe nicht anlegen, wartet das Angebot trotzdem, mit Hinweis", async () => {
+    const api = fakeApi({ fail: { "POST /crm/v3/objects/tasks": new ApiError(403, "kein Zugriff auf Aufgaben") } });
+    const { created } = await createQuote(api, "77", { ...defaultConfig(), discountPercent: 14, discountReason: "Wettbewerbsangebot liegt vor" }, NOW);
+    assert.deepEqual({ status: created.status, taskId: created.taskId }, { status: "waiting", taskId: null });
+    assert.match(created.warnings[0], /kein Zugriff auf Aufgaben/);
+  });
+
+  it("fehlt das Feld für den Freigabestatus, bleibt alles andere stehen, mit Hinweis", async () => {
+    const api = fakeApi();
+    const patch = api.patch;
+    api.patch = async (path, body) => {
+      if (body.properties.cpq_approval_status) { await patch(path, body); throw new ApiError(400, "Property cpq_approval_status does not exist"); }
+      return patch(path, body);
+    };
+    const { ok, created } = await createQuote(api, "77", defaultConfig(), NOW);
+    assert.equal(ok, true);
+    assert.equal(created.status, "ready");
+    assert.match(created.warnings[0], /Freigabestatus am Deal ließ sich nicht setzen/);
+    const saved = JSON.parse(find(api, "PATCH", "/crm/v3/objects/deals/77")[1].body.properties.cpq_configuration);
+    assert.equal(saved.created.warnings.length, 1, "der Hinweis ist mit gespeichert");
+  });
+
+  it("eine neue Version schließt die offene Freigabe-Aufgabe der alten", async () => {
+    const saved = { v: 1, config: defaultConfig(), created: { version: 1, status: "waiting", taskId: "8700" }, dealLineItemIds: [] };
+    const api = fakeApi({ saved });
+    await createQuote(api, "77", defaultConfig(), NOW);
+    const closed = find(api, "PATCH", "/crm/v3/objects/tasks/8700")[0].body.properties;
+    assert.equal(closed.hs_task_status, "COMPLETED");
+    assert.match(closed.hs_task_body, /Überholt/);
   });
 
   it("ohne Kontakt am Deal: Entwurf mit Hinweis", async () => {
@@ -246,7 +320,7 @@ describe("Erstellen", () => {
     assert.equal(created.status, "none");
     assert.equal(created.lineItems, 5);
     assert.match(created.warnings[0], /kein Zugriff auf Angebote/);
-    assert.equal(find(api, "PATCH", "/crm/v3/objects/deals/77").length, 1);
+    assert.equal(find(api, "PATCH", "/crm/v3/objects/deals/77").filter((c) => c.body.properties.amount).length, 1);
   });
 
   it("lässt sich das Angebot nicht veröffentlichen, bleibt es Entwurf", async () => {
@@ -291,12 +365,64 @@ describe("Erstellen", () => {
   });
 });
 
+describe("Freigeben", () => {
+  const waiting = () => ({
+    v: 1, config: { ...defaultConfig(), discountPercent: 14, discountReason: "Wettbewerbsangebot liegt vor" },
+    created: { version: 1, title: "Ladeinfrastruktur Parkhaus Nordkai, Version 1", status: "waiting", quoteId: "4711", quoteLink: null, taskId: "8801", approved: false, warnings: [] },
+    dealLineItemIds: ["1", "2"],
+  });
+
+  it("veröffentlicht das Angebot, erledigt die Aufgabe, setzt den Status und speichert", async () => {
+    const api = fakeApi({ saved: waiting() });
+    const { ok, created } = await approveQuote(api, "77", async () => {});
+    assert.equal(ok, true);
+    assert.deepEqual(
+      { status: created.status, approved: created.approved, link: created.quoteLink, taskId: created.taskId },
+      { status: "ready", approved: true, link: "https://example.invalid/angebot", taskId: "8801" },
+    );
+    assert.deepEqual(find(api, "PATCH", "/crm/v3/objects/quotes/4711")[0].body.properties, { hs_status: "APPROVAL_NOT_NEEDED" });
+    assert.deepEqual(find(api, "PATCH", "/crm/v3/objects/tasks/8801")[0].body.properties, { hs_task_status: "COMPLETED" });
+    const patches = find(api, "PATCH", "/crm/v3/objects/deals/77").map((c) => c.body.properties);
+    assert.deepEqual(patches[0], { cpq_approval_status: "approved" });
+    const saved = JSON.parse(patches[1].cpq_configuration);
+    assert.equal(saved.created.status, "ready");
+    assert.deepEqual(saved.dealLineItemIds, ["1", "2"], "der Rest des Gespeicherten bleibt");
+    assert.equal(patches[1].amount, undefined, "der Betrag wird nicht angefasst");
+  });
+
+  it("ohne wartendes Angebot: Ablehnung, kein schreibender Aufruf", async () => {
+    for (const saved of [null, { v: 1, config: defaultConfig(), created: { status: "ready", quoteId: "4711" } }]) {
+      const api = fakeApi({ saved });
+      const result = await approveQuote(api, "77", async () => {});
+      assert.equal(result.ok, false);
+      assert.match(result.error, /wartet kein Angebot/);
+      assert.equal(api.calls.filter((c) => c.method !== "GET").length, 0);
+    }
+  });
+
+  it("lässt sich das Angebot nicht veröffentlichen, bleibt alles beim Warten", async () => {
+    const api = fakeApi({ saved: waiting(), fail: { "PATCH /crm/v3/objects/quotes/": new ApiError(400, "Kontakt fehlt") } });
+    const result = await approveQuote(api, "77", async () => {});
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Kontakt fehlt/);
+    assert.equal(find(api, "PATCH", "/crm/v3/objects/tasks/").length, 0);
+    assert.equal(find(api, "PATCH", "/crm/v3/objects/deals/").length, 0);
+  });
+
+  it("lässt sich die Aufgabe nicht erledigen, ist das Angebot trotzdem freigegeben, mit Hinweis", async () => {
+    const api = fakeApi({ saved: waiting(), fail: { "PATCH /crm/v3/objects/tasks/": new ApiError(404, "Aufgabe gelöscht") } });
+    const { created } = await approveQuote(api, "77", async () => {});
+    assert.equal(created.status, "ready");
+    assert.match(created.warnings[0], /Aufgabe gelöscht/);
+  });
+});
+
 describe("Gebaute Functions", () => {
   const require = createRequire(import.meta.url);
   const load = (file) => require(`../src/app/functions/${file}`);
 
   it("jede exportiert main", () => {
-    for (const file of ["CpqLoad.js", "CpqSetup.js", "CpqCreate.js"]) assert.equal(typeof load(file).main, "function");
+    for (const file of ["CpqLoad.js", "CpqSetup.js", "CpqCreate.js", "CpqApprove.js"]) assert.equal(typeof load(file).main, "function");
   });
 
   it("ohne Token: Fehlerantwort statt Absturz", async () => {

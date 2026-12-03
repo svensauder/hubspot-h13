@@ -215,19 +215,86 @@ var PRODUCTS = {
   }
 };
 
+// src/app/cards/cpq/rules.js
+var RULES = {
+  // Höchstmengen je Position in der Karte.
+  maxQuantity: { ac11: 99, ac22: 99, dc50: 20, dc150: 20 },
+  // Pflicht: Controller ab dieser Zahl Ladepunkte, bei Schnellladern oder
+  // ab Edition Betrieb.
+  controller: {
+    minChargePoints: 5,
+    editions: ["betrieb", "flotte"]
+  },
+  // Pflicht: Schnelllader nur mit Installation und dieser Wartung.
+  fastCharger: { maintenance: "premium" },
+  // Abhängigkeit: Öffentliches Laden nur mit diesen Editionen.
+  publicCharging: { editions: ["betrieb", "flotte"] },
+  // Staffeln, aufsteigend. "from" ist die Mindestmenge, "rate" der Nachlass.
+  // Wallboxen: zählt nur Wallboxen, gilt nur für Wallboxen.
+  wallboxTiers: [
+    { from: 10, rate: 0.05 },
+    { from: 25, rate: 0.1 }
+  ],
+  // Software: zählt alle Ladepunkte, gilt für Edition und Module.
+  softwareTiers: [
+    { from: 20, rate: 0.1 },
+    { from: 50, rate: 0.2 }
+  ],
+  // Laufzeit in Monaten und Nachlass auf Software und Wartung.
+  terms: { 12: 0, 36: 0.08, 60: 0.15 },
+  // Bundle: Edition ab Betrieb, Installation und Wartung Premium.
+  bundle: {
+    editions: ["betrieb", "flotte"],
+    maintenance: "premium",
+    rate: 0.05
+  },
+  // Rabatt in Prozent auf Einmalpreise.
+  discount: { freeLimit: 10, max: 30, minReasonLength: 10 }
+};
+
 // functions-src/service.js
 var CONFIG_PROPERTY = "cpq_configuration";
+var APPROVAL_PROPERTY = "cpq_approval_status";
 var PROPERTY_GROUP = "cpq_demo";
+var DEAL_PROPERTIES = [
+  {
+    name: CONFIG_PROPERTY,
+    label: "CPQ-Konfiguration",
+    description: "Gespeicherte Konfiguration der Karte \u201EAngebot konfigurieren\u201C als JSON. Die Karte liest sie beim \xD6ffnen, damit ein erstelltes Angebot sp\xE4ter ge\xE4ndert werden kann. Nicht von Hand bearbeiten.",
+    groupName: PROPERTY_GROUP,
+    type: "string",
+    fieldType: "textarea",
+    formField: false
+  },
+  {
+    name: APPROVAL_PROPERTY,
+    label: "CPQ-Freigabestatus",
+    description: "Stand der Rabattfreigabe f\xFCr das Angebot aus der Karte \u201EAngebot konfigurieren\u201C. Die Karte setzt den Wert beim Erstellen und beim Freigeben. F\xFCr Listen und Berichte nutzbar. Nicht von Hand \xE4ndern.",
+    groupName: PROPERTY_GROUP,
+    type: "enumeration",
+    fieldType: "select",
+    formField: false,
+    options: [
+      { label: "Keine Freigabe n\xF6tig", value: "not_needed", displayOrder: 0 },
+      { label: "Wartet auf Freigabe", value: "pending", displayOrder: 1 },
+      { label: "Freigegeben", value: "approved", displayOrder: 2 }
+    ]
+  }
+];
 var CATALOG = Object.values(PRODUCTS);
 var isStatus = (error, status) => error instanceof ApiError && error.status === status;
-async function propertyExists(api) {
+async function propertyExists(api, name) {
   try {
-    await api.get(`/crm/v3/properties/deals/${CONFIG_PROPERTY}`);
+    await api.get(`/crm/v3/properties/deals/${name}`);
     return true;
   } catch (error) {
     if (isStatus(error, 404)) return false;
     throw error;
   }
+}
+async function missingProperties(api) {
+  const present = await Promise.all(DEAL_PROPERTIES.map((p) => propertyExists(api, p.name)));
+  return DEAL_PROPERTIES.filter((_, index) => !present[index]);
 }
 async function findProducts(api) {
   const found = await api.post("/crm/v3/objects/products/search", {
@@ -246,21 +313,14 @@ async function findProducts(api) {
 }
 async function runSetup(api) {
   const done = { propertyCreated: false, productsCreated: 0 };
-  if (!await propertyExists(api)) {
+  const missingFields = await missingProperties(api);
+  if (missingFields.length > 0) {
     try {
       await api.post("/crm/v3/properties/deals/groups", { name: PROPERTY_GROUP, label: "CPQ-Demo" });
     } catch (error) {
       if (!isStatus(error, 409)) throw error;
     }
-    await api.post("/crm/v3/properties/deals", {
-      name: CONFIG_PROPERTY,
-      label: "CPQ-Konfiguration",
-      description: "Gespeicherte Konfiguration der Karte \u201EAngebot konfigurieren\u201C als JSON. Die Karte liest sie beim \xD6ffnen, damit ein erstelltes Angebot sp\xE4ter ge\xE4ndert werden kann. Nicht von Hand bearbeiten.",
-      groupName: PROPERTY_GROUP,
-      type: "string",
-      fieldType: "textarea",
-      formField: false
-    });
+    for (const property of missingFields) await api.post("/crm/v3/properties/deals", property);
     done.propertyCreated = true;
   }
   const existing = await findProducts(api);
@@ -285,12 +345,14 @@ async function runSetup(api) {
     // Nach erfolgreichem Anlegen gilt die Einrichtung deshalb als vollständig.
     setup: {
       propertyReady: true,
+      missingProperties: [],
       productsFound: CATALOG.length,
       productsExpected: CATALOG.length,
       complete: true
     }
   };
 }
+var FREE_DISCOUNT = RULES.discount.freeLimit;
 
 // functions-src/setup.js
 var main = handler("cpq_setup", ({ api }) => runSetup(api));

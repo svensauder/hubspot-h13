@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const FUNCTIONS = { load: "CpqLoad.js", setup: "CpqSetup.js", create: "CpqCreate.js" };
+export const FUNCTIONS = { load: "CpqLoad.js", setup: "CpqSetup.js", create: "CpqCreate.js", approve: "CpqApprove.js" };
 
 export async function buildFunction(name) {
   const result = await build({

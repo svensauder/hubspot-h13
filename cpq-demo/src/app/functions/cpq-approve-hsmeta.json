@@ -1,0 +1,8 @@
+{
+  "uid": "cpq_approve",
+  "type": "app-function",
+  "config": {
+    "entrypoint": "/app/functions/CpqApprove.js",
+    "secretKeys": []
+  }
+}

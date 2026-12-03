@@ -3,14 +3,46 @@
 
 import { PRODUCTS } from "../src/app/cards/cpq/catalog.js";
 import { calculate } from "../src/app/cards/cpq/pricing.js";
+import { RULES } from "../src/app/cards/cpq/rules.js";
 import { ApiError } from "./hubspot.js";
 
 export const CONFIG_PROPERTY = "cpq_configuration";
+export const APPROVAL_PROPERTY = "cpq_approval_status";
 export const PROPERTY_GROUP = "cpq_demo";
+
+// Felder, die die Karte am Deal braucht. Interne Werte englisch,
+// Beschriftungen deutsch, jedes Feld mit Beschreibung.
+export const DEAL_PROPERTIES = [
+  {
+    name: CONFIG_PROPERTY,
+    label: "CPQ-Konfiguration",
+    description:
+      "Gespeicherte Konfiguration der Karte „Angebot konfigurieren“ als JSON. Die Karte liest sie beim Öffnen, damit ein erstelltes Angebot später geändert werden kann. Nicht von Hand bearbeiten.",
+    groupName: PROPERTY_GROUP,
+    type: "string",
+    fieldType: "textarea",
+    formField: false,
+  },
+  {
+    name: APPROVAL_PROPERTY,
+    label: "CPQ-Freigabestatus",
+    description:
+      "Stand der Rabattfreigabe für das Angebot aus der Karte „Angebot konfigurieren“. Die Karte setzt den Wert beim Erstellen und beim Freigeben. Für Listen und Berichte nutzbar. Nicht von Hand ändern.",
+    groupName: PROPERTY_GROUP,
+    type: "enumeration",
+    fieldType: "select",
+    formField: false,
+    options: [
+      { label: "Keine Freigabe nötig", value: "not_needed", displayOrder: 0 },
+      { label: "Wartet auf Freigabe", value: "pending", displayOrder: 1 },
+      { label: "Freigegeben", value: "approved", displayOrder: 2 },
+    ],
+  },
+];
 const QUOTE_VALID_DAYS = 30;
 
 // Zuordnungstypen von HubSpot.
-const ASSOC = { lineItemToDeal: 20, quoteToDeal: 64, quoteToLineItem: 67, quoteToContact: 69 };
+const ASSOC = { lineItemToDeal: 20, quoteToDeal: 64, quoteToLineItem: 67, quoteToContact: 69, taskToDeal: 216 };
 const assoc = (id, typeId) => ({
   to: { id: String(id) },
   types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: typeId }],
@@ -22,14 +54,19 @@ const isStatus = (error, status) => error instanceof ApiError && error.status ==
 
 /* ---------- Einrichtung ---------- */
 
-async function propertyExists(api) {
+async function propertyExists(api, name) {
   try {
-    await api.get(`/crm/v3/properties/deals/${CONFIG_PROPERTY}`);
+    await api.get(`/crm/v3/properties/deals/${name}`);
     return true;
   } catch (error) {
     if (isStatus(error, 404)) return false;
     throw error;
   }
+}
+
+async function missingProperties(api) {
+  const present = await Promise.all(DEAL_PROPERTIES.map((p) => propertyExists(api, p.name)));
+  return DEAL_PROPERTIES.filter((_, index) => !present[index]);
 }
 
 // Sucht die Demo-Produkte über ihre SKU. Die Suche verlangt Kleinbuchstaben.
@@ -50,36 +87,30 @@ export async function findProducts(api) {
 }
 
 export async function setupStatus(api) {
-  const [propertyReady, products] = await Promise.all([propertyExists(api), findProducts(api)]);
+  const [missing, products] = await Promise.all([missingProperties(api), findProducts(api)]);
   const productsFound = CATALOG.filter((p) => products[p.sku]).length;
   return {
-    propertyReady,
+    // Das Feld mit der Konfiguration: ohne es lässt sich nichts laden.
+    propertyReady: !missing.some((p) => p.name === CONFIG_PROPERTY),
+    missingProperties: missing.map((p) => p.label),
     productsFound,
     productsExpected: CATALOG.length,
-    complete: propertyReady && productsFound === CATALOG.length,
+    complete: missing.length === 0 && productsFound === CATALOG.length,
   };
 }
 
-// Legt das Deal-Feld und fehlende Demo-Produkte an. Mehrfach aufrufbar.
+// Legt fehlende Deal-Felder und Demo-Produkte an. Mehrfach aufrufbar.
 export async function runSetup(api) {
   const done = { propertyCreated: false, productsCreated: 0 };
 
-  if (!(await propertyExists(api))) {
+  const missingFields = await missingProperties(api);
+  if (missingFields.length > 0) {
     try {
       await api.post("/crm/v3/properties/deals/groups", { name: PROPERTY_GROUP, label: "CPQ-Demo" });
     } catch (error) {
       if (!isStatus(error, 409)) throw error; // Gruppe gibt es schon.
     }
-    await api.post("/crm/v3/properties/deals", {
-      name: CONFIG_PROPERTY,
-      label: "CPQ-Konfiguration",
-      description:
-        "Gespeicherte Konfiguration der Karte „Angebot konfigurieren“ als JSON. Die Karte liest sie beim Öffnen, damit ein erstelltes Angebot später geändert werden kann. Nicht von Hand bearbeiten.",
-      groupName: PROPERTY_GROUP,
-      type: "string",
-      fieldType: "textarea",
-      formField: false,
-    });
+    for (const property of missingFields) await api.post("/crm/v3/properties/deals", property);
     done.propertyCreated = true;
   }
 
@@ -106,6 +137,7 @@ export async function runSetup(api) {
     // Nach erfolgreichem Anlegen gilt die Einrichtung deshalb als vollständig.
     setup: {
       propertyReady: true,
+      missingProperties: [],
       productsFound: CATALOG.length,
       productsExpected: CATALOG.length,
       complete: true,
@@ -179,6 +211,17 @@ const readQuoteLink = async (api, quoteId) => {
   return quote.properties?.hs_quote_link || null;
 };
 
+const FREE_DISCOUNT = RULES.discount.freeLimit;
+
+// Eigener Aufruf: Fehlt das Feld oder der Wert, bleibt alles andere stehen.
+async function setApprovalStatus(api, dealId, value, warnings) {
+  try {
+    await api.patch(`/crm/v3/objects/deals/${dealId}`, { properties: { [APPROVAL_PROPERTY]: value } });
+  } catch (error) {
+    warnings.push(`Der Freigabestatus am Deal ließ sich nicht setzen: ${error.message}`);
+  }
+}
+
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Veröffentlichen heißt: Status auf APPROVAL_NOT_NEEDED setzen. HubSpot lehnt
@@ -208,7 +251,7 @@ export async function createQuote(api, dealId, inputConfig, now = new Date(), wa
   const warnings = [];
 
   const deal = await api.get(
-    `/crm/v3/objects/deals/${dealId}?properties=${CONFIG_PROPERTY},dealname&associations=contacts`,
+    `/crm/v3/objects/deals/${dealId}?properties=${CONFIG_PROPERTY},dealname,hubspot_owner_id&associations=contacts`,
   );
   const previous = parseSaved(deal.properties?.[CONFIG_PROPERTY]);
   const contactIds = [...new Set((deal.associations?.contacts?.results ?? []).map((c) => String(c.id)))];
@@ -228,6 +271,20 @@ export async function createQuote(api, dealId, inputConfig, now = new Date(), wa
       await api.post("/crm/v3/objects/line_items/batch/archive", { inputs: oldIds.map((id) => ({ id: String(id) })) });
     } catch (error) {
       warnings.push(`Alte Positionen ließen sich nicht entfernen: ${error.message}`);
+    }
+  }
+
+  // Eine offene Freigabe-Aufgabe der vorigen Version gilt nicht mehr.
+  if (previous?.created?.status === "waiting" && previous.created.taskId) {
+    try {
+      await api.patch(`/crm/v3/objects/tasks/${previous.created.taskId}`, {
+        properties: {
+          hs_task_status: "COMPLETED",
+          hs_task_body: "Überholt: Die Konfiguration wurde geändert und ein neues Angebot erstellt.",
+        },
+      });
+    } catch (error) {
+      warnings.push(`Die alte Freigabe-Aufgabe ließ sich nicht schließen: ${error.message}`);
     }
   }
 
@@ -275,8 +332,33 @@ export async function createQuote(api, dealId, inputConfig, now = new Date(), wa
 
   // Veröffentlichen, wenn keine Freigabe nötig ist. HubSpot verlangt dafür
   // einen Kontakt am Angebot.
+  let taskId = null;
+  let taskSubject = null;
   if (quoteId && result.approval.needed) {
     status = "waiting";
+    if (contactIds.length === 0) {
+      warnings.push("Am Deal hängt kein Kontakt. Ohne Kontakt lässt sich das Angebot nach der Freigabe nicht veröffentlichen.");
+    }
+    taskSubject = `Rabatt ${config.discountPercent} % freigeben: ${dealName}`;
+    try {
+      const ownerId = deal.properties?.hubspot_owner_id;
+      const task = await api.post("/crm/v3/objects/tasks", {
+        properties: {
+          hs_task_subject: taskSubject,
+          hs_task_body: `Angebot „${title}“ wartet auf Freigabe. Rabatt ${config.discountPercent} % auf Einmalpreise, frei sind ${FREE_DISCOUNT} %. Begründung: ${config.discountReason}`,
+          hs_task_status: "NOT_STARTED",
+          hs_task_priority: "HIGH",
+          hs_task_type: "TODO",
+          hs_timestamp: now.toISOString(),
+          ...(ownerId ? { hubspot_owner_id: String(ownerId) } : {}),
+        },
+        associations: [assoc(dealId, ASSOC.taskToDeal)],
+      });
+      taskId = task.id;
+    } catch (error) {
+      taskSubject = null;
+      warnings.push(`Die Aufgabe für die Freigabe ließ sich nicht anlegen: ${error.message}`);
+    }
   } else if (quoteId && contactIds.length === 0) {
     warnings.push("Am Deal hängt kein Kontakt. Das Angebot bleibt deshalb ein Entwurf.");
   } else if (quoteId) {
@@ -304,9 +386,14 @@ export async function createQuote(api, dealId, inputConfig, now = new Date(), wa
     amount: result.totals.contractValue,
     termMonths: config.termMonths,
     discountPercent: config.discountPercent,
+    taskId,
+    taskSubject,
+    approved: false,
     warnings,
   };
 
+  // Der Status zuerst, damit ein Hinweis dazu mit gespeichert wird.
+  await setApprovalStatus(api, dealId, status === "waiting" ? "pending" : "not_needed", warnings);
   await api.patch(`/crm/v3/objects/deals/${dealId}`, {
     properties: {
       amount: String(result.totals.contractValue),
@@ -314,5 +401,51 @@ export async function createQuote(api, dealId, inputConfig, now = new Date(), wa
     },
   });
 
+  return { ok: true, created };
+}
+
+/* ---------- Freigabe ---------- */
+
+// Gibt das wartende Angebot frei: veröffentlichen, Aufgabe erledigen, Status
+// am Deal setzen. In der Demo spielt der Nutzer selbst die Vertriebsleitung;
+// eine echte Freigabe bräuchte eine Prüfung, wer klickt.
+export async function approveQuote(api, dealId, wait = pause) {
+  const deal = await api.get(`/crm/v3/objects/deals/${dealId}?properties=${CONFIG_PROPERTY}`);
+  const saved = parseSaved(deal.properties?.[CONFIG_PROPERTY]);
+  const waiting = saved?.created;
+  if (!waiting || waiting.status !== "waiting" || !waiting.quoteId) {
+    return { ok: false, error: "An diesem Deal wartet kein Angebot auf Freigabe." };
+  }
+
+  try {
+    await publishQuote(api, waiting.quoteId, wait);
+  } catch (error) {
+    return { ok: false, error: `Das Angebot ließ sich nicht veröffentlichen: ${error.message}` };
+  }
+
+  const warnings = [];
+  let quoteLink = null;
+  try {
+    quoteLink = await readQuoteLink(api, waiting.quoteId);
+    if (!quoteLink) {
+      await wait(1500);
+      quoteLink = await readQuoteLink(api, waiting.quoteId);
+    }
+  } catch {
+    // Der Link wird beim nächsten Öffnen nachgeladen.
+  }
+  if (waiting.taskId) {
+    try {
+      await api.patch(`/crm/v3/objects/tasks/${waiting.taskId}`, { properties: { hs_task_status: "COMPLETED" } });
+    } catch (error) {
+      warnings.push(`Die Aufgabe ließ sich nicht als erledigt markieren: ${error.message}`);
+    }
+  }
+
+  await setApprovalStatus(api, dealId, "approved", warnings);
+  const created = { ...waiting, status: "ready", approved: true, quoteLink, warnings };
+  await api.patch(`/crm/v3/objects/deals/${dealId}`, {
+    properties: { [CONFIG_PROPERTY]: JSON.stringify({ ...saved, created }) },
+  });
   return { ok: true, created };
 }
