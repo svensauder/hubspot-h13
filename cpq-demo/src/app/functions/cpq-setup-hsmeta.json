@@ -1,0 +1,8 @@
+{
+  "uid": "cpq_setup",
+  "type": "app-function",
+  "config": {
+    "entrypoint": "/app/functions/CpqSetup.js",
+    "secretKeys": []
+  }
+}

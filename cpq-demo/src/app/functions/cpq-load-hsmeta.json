@@ -1,0 +1,8 @@
+{
+  "uid": "cpq_load",
+  "type": "app-function",
+  "config": {
+    "entrypoint": "/app/functions/CpqLoad.js",
+    "secretKeys": []
+  }
+}

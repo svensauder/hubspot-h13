@@ -1,7 +1,7 @@
 // Oberfläche des Konfigurators. Nur Bausteine von HubSpot, kein eigenes CSS.
 // Die Karte rechnet nicht selbst: Sie zeigt an, was calculate() liefert.
 
-import React, { useReducer, useState } from "react";
+import React, { useEffect, useReducer, useState } from "react";
 import {
   Accordion,
   Alert,
@@ -11,7 +11,9 @@ import {
   Divider,
   Flex,
   Heading,
+  Link,
   List,
+  LoadingSpinner,
   ProgressBar,
   StepIndicator,
   StepperInput,
@@ -31,7 +33,7 @@ import {
 import { PRODUCTS, EDITIONS, MODULES, MAINTENANCE, GROUP_LABELS } from "./catalog.js";
 import { RULES } from "./rules.js";
 import { calculate, bundleOffer } from "./pricing.js";
-import { STEPS, initialState, reducer } from "./state.js";
+import { STEPS, initialState, previewCreated, reducer } from "./state.js";
 import { euro, percent, plural } from "./format.js";
 
 const TAG_VARIANT = { info: "info", ok: "success", warning: "warning", muted: "default" };
@@ -588,55 +590,78 @@ const StepTerms = ({ result, dispatch }) => {
 
 /* ---------- Ergebnis ---------- */
 
-const ResultView = ({ result, created, dispatch }) => {
-  const { lines, totals, config } = result;
-  const waiting = created.status === "waiting";
-  const statusLabel = waiting ? "Wartet auf Freigabe" : created.approved ? "Freigegeben" : "Versandbereit";
+const STATUS = {
+  ready: {
+    title: "Angebot ist erstellt",
+    variant: "success",
+    tag: "Versandbereit",
+    text: "Das Angebot ist veröffentlicht. Den Link kannst du an den Kunden geben.",
+  },
+  draft: {
+    title: "Angebot liegt als Entwurf am Deal",
+    variant: "warning",
+    tag: "Entwurf",
+    text: "Veröffentlichen kannst du es in HubSpot am Angebot selbst.",
+  },
+  waiting: {
+    title: "Angebot wartet auf Freigabe",
+    variant: "warning",
+    tag: "Wartet auf Freigabe",
+    text: "Der Entwurf liegt am Deal. Veröffentlicht wird er erst nach der Freigabe.",
+  },
+  none: {
+    title: "Positionen und Betrag stehen am Deal, das Angebot fehlt",
+    variant: "warning",
+    tag: "Ohne Angebot",
+    text: "HubSpot hat das Angebot nicht angenommen. Der Grund steht unter Hinweise.",
+  },
+};
+
+const ResultView = ({ result, created }) => {
+  const status = STATUS[created.status] ?? STATUS.draft;
+  const warnings = created.warnings ?? [];
   return (
     <Flex direction="column" gap="large">
-      <Alert title="Vorschau: Am Deal ist nichts angelegt" variant="info">
-        Diese Fassung der Karte schreibt noch nicht nach HubSpot. Sie zeigt, was beim Erstellen entstehen wird.
-      </Alert>
-      <Alert title={waiting ? "Angebot wartet auf Freigabe" : "Angebot ist erstellt"} variant={waiting ? "warning" : "success"}>
+      {created.preview ? (
+        <Alert title="Vorschau: Am Deal ist nichts angelegt" variant="info">
+          Die Karte hat keine Verbindung zu HubSpot. Sie zeigt, was beim Erstellen entstehen würde.
+        </Alert>
+      ) : null}
+      <Alert title={status.title} variant={status.variant}>
         <Flex direction="column" gap="small" align="start">
-          <Text>
-            {waiting
-              ? "Der Entwurf liegt am Deal. Versenden kannst du ihn erst nach der Freigabe."
-              : "Der Link zum Angebot liegt am Deal und kann an den Kunden gehen."}
-          </Text>
-          <Tag variant={waiting ? "warning" : "success"}>{statusLabel}</Tag>
+          <Text>{status.text}</Text>
+          <Tag variant={status.variant}>{status.tag}</Tag>
+          {created.quoteLink ? <Link href={created.quoteLink}>Angebot öffnen</Link> : null}
         </Flex>
       </Alert>
-      <Section title="Das legt die Karte am Deal an">
+      {created.status === "waiting" ? (
+        <Alert title="Freigabe folgt im nächsten Ausbauschritt" variant="info">
+          Die Aufgabe für die Vertriebsleitung und der Knopf zum Freigeben sind noch nicht gebaut.
+        </Alert>
+      ) : null}
+      {warnings.length > 0 ? (
+        <Alert title="Hinweise" variant="warning">
+          <List variant="unordered-styled">
+            {warnings.map((warning) => (
+              <Text key={warning}>{warning}</Text>
+            ))}
+          </List>
+        </Alert>
+      ) : null}
+      <Section title={created.preview ? "Das legt die Karte am Deal an" : "Das hat die Karte am Deal angelegt"}>
         <List variant="unordered-styled">
+          <Text>{created.lineItems} Positionen als Line Items, verknüpft mit der Produktbibliothek</Text>
           <Text>
-            {lines.once.length + lines.monthly.length} Positionen als Line Items, verknüpft mit der Produktbibliothek
+            Deal-Betrag {euro(created.amount)} (Vertragswert über {created.termMonths} Monate)
           </Text>
-          <Text>
-            Deal-Betrag {euro(totals.contractValue)} (Vertragswert über {config.termMonths} Monate)
-          </Text>
-          <Text>
-            Angebot „{created.title}“ {waiting ? "als Entwurf" : "mit Link zum Versenden"}
-          </Text>
-          {created.task ? (
+          {created.status === "none" ? null : (
             <Text>
-              Aufgabe „Rabatt {config.discountPercent} % freigeben“ für die Vertriebsleitung
-              {waiting ? "" : " (erledigt)"}
+              Angebot „{created.title}“ {created.status === "ready" ? "mit Link zum Versenden" : "als Entwurf"}
             </Text>
-          ) : null}
+          )}
           <Text>Konfiguration am Deal gespeichert, damit du sie später ändern kannst</Text>
         </List>
       </Section>
-      {waiting ? (
-        <Alert title="Nur in der Demo" variant="info">
-          <Flex direction="column" gap="small" align="start">
-            <Text>Spiele die Vertriebsleitung und gib den Rabatt frei, um den zweiten Teil des Ablaufs zu zeigen.</Text>
-            <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "approve" })}>
-              Als Vertriebsleitung freigeben
-            </Button>
-          </Flex>
-        </Alert>
-      ) : null}
       <Section title="Positionen">
         <Positions result={result} />
       </Section>
@@ -644,31 +669,104 @@ const ResultView = ({ result, created, dispatch }) => {
   );
 };
 
+const missingText = (setup) => {
+  const parts = [];
+  if (!setup.propertyReady) parts.push("das Deal-Feld „CPQ-Konfiguration“");
+  const products = setup.productsExpected - setup.productsFound;
+  if (products > 0) parts.push(`${products} von ${setup.productsExpected} Demo-Produkten`);
+  return parts.join(" und ");
+};
+
 /* ---------- Karte ---------- */
 
 const STEP_VIEWS = [StepHardware, StepSoftware, StepService, StepTerms];
 
-export const Configurator = () => {
-  const [state, dispatch] = useReducer(reducer, undefined, initialState);
+// backend: { load(), setup(), create(config) }, jeweils mit der Antwort der
+// Function. Ohne backend arbeitet die Karte als Vorschau und schreibt nichts.
+export const Configurator = ({ backend = null, onChanged = null }) => {
+  // Mit Verbindung beginnt die Karte im Ladezustand, damit die Vorbelegung
+  // nicht kurz aufblitzt, bevor das Gespeicherte da ist.
+  const [state, dispatch] = useReducer(reducer, backend, (connected) => ({
+    ...initialState(),
+    loading: Boolean(connected),
+  }));
   // null = folgt dem Schritt: im letzten Schritt offen, sonst zu.
   const [rulesOpen, setRulesOpen] = useState(null);
 
-  const { config, step, created } = state;
+  useEffect(() => {
+    if (!backend) return undefined;
+    let alive = true;
+    backend.load().then(
+      (body) => alive && dispatch({ type: "loaded", ...body }),
+      (error) => alive && dispatch({ type: "failed", error: error?.message }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [backend]);
+
+  const { config, step, created, setup, loading, busy, error } = state;
   const result = calculate(config);
   const lastStep = step === STEPS.length - 1;
   const StepView = STEP_VIEWS[step];
   const rulesAreOpen = rulesOpen ?? (lastStep || Boolean(created));
+  const setupMissing = Boolean(setup) && !setup.complete;
   const blocker = result.blockers.find(
     (item) => item.id === "no_charge_points" || lastStep,
   );
+  const hint = blocker ? blocker.text : lastStep && setupMissing ? "Erst die Demo einrichten." : "";
+
+  const runSetup = async () => {
+    dispatch({ type: "busy", what: "setup" });
+    try {
+      const body = await backend.setup();
+      dispatch({ type: "setupDone", setup: body.setup });
+    } catch (failure) {
+      dispatch({ type: "failed", error: failure?.message });
+    }
+  };
+
+  const create = async () => {
+    setRulesOpen(null);
+    if (!result.canCreate) return;
+    if (!backend) {
+      dispatch({ type: "created", created: previewCreated(result) });
+      return;
+    }
+    dispatch({ type: "busy", what: "create" });
+    try {
+      const body = await backend.create(config);
+      dispatch({ type: "created", created: body.created });
+      if (onChanged) onChanged();
+    } catch (failure) {
+      dispatch({ type: "failed", error: failure?.message });
+    }
+  };
 
   const go = (action) => {
     setRulesOpen(null);
     dispatch(action);
   };
 
+  if (loading) return <LoadingSpinner label="Konfiguration wird geladen" showLabel />;
+
   return (
     <Flex direction="column" gap="medium">
+      {error ? (
+        <Alert title="Das hat nicht geklappt" variant="error">
+          {error}
+        </Alert>
+      ) : null}
+      {setupMissing ? (
+        <Alert title="Die Demo ist in diesem Account noch nicht eingerichtet" variant="warning">
+          <Flex direction="column" gap="small" align="start">
+            <Text>Es fehlen {missingText(setup)}. Ein Klick legt sie an. Alle Daten sind erfunden.</Text>
+            <Button size="sm" disabled={busy === "setup"} onClick={runSetup}>
+              {busy === "setup" ? "Wird eingerichtet …" : "Demo einrichten"}
+            </Button>
+          </Flex>
+        </Alert>
+      ) : null}
       <Flex direction="row" justify="between" align="center" gap="small">
         <Box flex={1}>
           <Text variant="microcopy">Beispielkatalog · alle Daten erfunden · Preise netto</Text>
@@ -686,7 +784,7 @@ export const Configurator = () => {
       <Stats result={result} />
       <Divider />
       {created ? (
-        <ResultView result={result} created={created} dispatch={dispatch} />
+        <ResultView result={result} created={created} />
       ) : (
         <StepView result={result} dispatch={dispatch} />
       )}
@@ -702,10 +800,10 @@ export const Configurator = () => {
           <Button disabled={step === 0} onClick={() => go({ type: "back" })}>
             Zurück
           </Button>
-          <Text variant="microcopy">{blocker ? blocker.text : ""}</Text>
+          <Text variant="microcopy">{hint}</Text>
           {lastStep ? (
-            <Button variant="primary" disabled={!result.canCreate} onClick={() => go({ type: "create" })}>
-              {result.approval.needed ? "Zur Freigabe senden" : "Angebot erstellen"}
+            <Button variant="primary" disabled={!result.canCreate || setupMissing || busy === "create"} onClick={create}>
+              {busy === "create" ? "Wird erstellt …" : result.approval.needed ? "Zur Freigabe senden" : "Angebot erstellen"}
             </Button>
           ) : (
             <Button

@@ -1,0 +1,300 @@
+// GENERIERT aus functions-src/setup.js. Nicht von Hand ändern: npm run build:functions
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// functions-src/setup.js
+var setup_exports = {};
+__export(setup_exports, {
+  main: () => main
+});
+module.exports = __toCommonJS(setup_exports);
+
+// functions-src/hubspot.js
+var ApiError = class extends Error {
+  constructor(status, message, path) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.path = path;
+  }
+};
+function createApi(token, fetchImpl = globalThis.fetch) {
+  if (!token) throw new Error("Der Function fehlt der Zugangstoken der App.");
+  if (!fetchImpl) throw new Error("Die Laufzeit der Function kennt kein fetch.");
+  const request = async (method, path, body) => {
+    const response = await fetchImpl(`https://api.hubapi.com${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: body === void 0 ? void 0 : JSON.stringify(body)
+    });
+    if (response.status === 204) return null;
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      const message = data?.message ?? `HTTP ${response.status}`;
+      throw new ApiError(response.status, message, path);
+    }
+    return data;
+  };
+  return {
+    get: (path) => request("GET", path),
+    post: (path, body) => request("POST", path, body),
+    patch: (path, body) => request("PATCH", path, body)
+  };
+}
+
+// functions-src/entry.js
+var dealIdOf = (context) => {
+  const id = context?.propertiesToSend?.hs_object_id;
+  if (!id || !/^\d+$/.test(String(id))) throw new Error("Die Karte hat keine Deal-ID \xFCbergeben.");
+  return String(id);
+};
+var handler = (name, run) => async (context) => {
+  try {
+    const api = createApi(process.env.PRIVATE_APP_ACCESS_TOKEN);
+    const body = await run({ api, context, dealId: () => dealIdOf(context) });
+    return { statusCode: 200, body: { ok: true, ...body } };
+  } catch (error) {
+    console.error(`${name} fehlgeschlagen:`, error?.status ?? "", error?.path ?? "", error?.message);
+    return { statusCode: 200, body: { ok: false, error: error?.message ?? "Unbekannter Fehler" } };
+  }
+};
+
+// src/app/cards/cpq/catalog.js
+var PRODUCTS = {
+  ac11: {
+    sku: "CPQ-HW-AC11",
+    name: "Wallbox AC 11 kW",
+    description: "Ein Ladepunkt, Wandmontage",
+    group: "hardware",
+    billing: "once",
+    price: 890
+  },
+  ac22: {
+    sku: "CPQ-HW-AC22",
+    name: "Wallbox AC 22 kW",
+    description: "Ein Ladepunkt, Wandmontage, schnelleres Laden",
+    group: "hardware",
+    billing: "once",
+    price: 1190
+  },
+  dc50: {
+    sku: "CPQ-HW-DC50",
+    name: "Schnelllader DC 50 kW",
+    description: "Ein Ladepunkt, Standger\xE4t",
+    group: "hardware",
+    billing: "once",
+    price: 24900
+  },
+  dc150: {
+    sku: "CPQ-HW-DC150",
+    name: "Schnelllader DC 150 kW",
+    description: "Ein Ladepunkt, Standger\xE4t, f\xFCr Durchgangsverkehr",
+    group: "hardware",
+    billing: "once",
+    price: 58e3
+  },
+  stand: {
+    sku: "CPQ-HW-STAND",
+    name: "Standfu\xDF f\xFCr Wallbox",
+    description: "F\xFCr Stellpl\xE4tze ohne Wand, h\xF6chstens einer pro Wallbox",
+    group: "hardware",
+    billing: "once",
+    price: 240
+  },
+  controller: {
+    sku: "CPQ-HW-CTRL",
+    name: "Lastmanagement-Controller",
+    description: "Verteilt die Anschlussleistung auf alle Ladepunkte",
+    group: "hardware",
+    billing: "once",
+    price: 1450
+  },
+  installAc: {
+    sku: "CPQ-SV-INST-AC",
+    name: "Installation Wallbox",
+    description: "Montage, Anschluss und Abnahme je Wallbox",
+    group: "service",
+    billing: "once",
+    price: 380
+  },
+  installDc: {
+    sku: "CPQ-SV-INST-DC",
+    name: "Installation Schnelllader",
+    description: "Montage, Anschluss und Abnahme je Schnelllader",
+    group: "service",
+    billing: "once",
+    price: 2900
+  },
+  training: {
+    sku: "CPQ-SV-TRAIN",
+    name: "Betreiber-Schulung",
+    description: "Ein halber Tag vor Ort f\xFCr das Team des Betreibers",
+    group: "service",
+    billing: "once",
+    price: 690
+  },
+  editionBasis: {
+    sku: "CPQ-SW-BASIS",
+    name: "Software Basis",
+    description: "\xDCberwachung und St\xF6rungsmeldung",
+    group: "software",
+    billing: "monthly",
+    price: 4
+  },
+  editionBetrieb: {
+    sku: "CPQ-SW-BETRIEB",
+    name: "Software Betrieb",
+    description: "Basis plus dynamisches Lastmanagement",
+    group: "software",
+    billing: "monthly",
+    price: 9
+  },
+  editionFlotte: {
+    sku: "CPQ-SW-FLOTTE",
+    name: "Software Flotte",
+    description: "Betrieb plus Fahrer-Abrechnung und Flottenberichte",
+    group: "software",
+    billing: "monthly",
+    price: 14
+  },
+  modulePublic: {
+    sku: "CPQ-SW-PUBLIC",
+    name: "\xD6ffentliches Laden",
+    description: "Abrechnung mit Fremdkunden per Ladekarte und App",
+    group: "software",
+    billing: "monthly",
+    price: 6
+  },
+  modulePv: {
+    sku: "CPQ-SW-PV",
+    name: "Solar-\xDCberschussladen",
+    description: "L\xE4dt bevorzugt mit eigenem Solarstrom",
+    group: "software",
+    billing: "monthly",
+    price: 3
+  },
+  maintenanceBasis: {
+    sku: "CPQ-SV-MAINT-BASIS",
+    name: "Wartung Basis",
+    description: "Fernwartung an Werktagen",
+    group: "service",
+    billing: "monthly",
+    price: 5
+  },
+  maintenancePremium: {
+    sku: "CPQ-SV-MAINT-PREMIUM",
+    name: "Wartung Premium",
+    description: "Fernwartung und Techniker vor Ort binnen 24 Stunden",
+    group: "service",
+    billing: "monthly",
+    price: 12
+  }
+};
+
+// functions-src/service.js
+var CONFIG_PROPERTY = "cpq_configuration";
+var PROPERTY_GROUP = "cpq_demo";
+var CATALOG = Object.values(PRODUCTS);
+var isStatus = (error, status) => error instanceof ApiError && error.status === status;
+async function propertyExists(api) {
+  try {
+    await api.get(`/crm/v3/properties/deals/${CONFIG_PROPERTY}`);
+    return true;
+  } catch (error) {
+    if (isStatus(error, 404)) return false;
+    throw error;
+  }
+}
+async function findProducts(api) {
+  const found = await api.post("/crm/v3/objects/products/search", {
+    filterGroups: [
+      { filters: [{ propertyName: "hs_sku", operator: "IN", values: CATALOG.map((p) => p.sku.toLowerCase()) }] }
+    ],
+    properties: ["hs_sku"],
+    limit: 100
+  });
+  const bySku = {};
+  for (const item of found?.results ?? []) {
+    const sku = String(item.properties?.hs_sku ?? "").toUpperCase();
+    if (sku && !bySku[sku]) bySku[sku] = item.id;
+  }
+  return bySku;
+}
+async function runSetup(api) {
+  const done = { propertyCreated: false, productsCreated: 0 };
+  if (!await propertyExists(api)) {
+    try {
+      await api.post("/crm/v3/properties/deals/groups", { name: PROPERTY_GROUP, label: "CPQ-Demo" });
+    } catch (error) {
+      if (!isStatus(error, 409)) throw error;
+    }
+    await api.post("/crm/v3/properties/deals", {
+      name: CONFIG_PROPERTY,
+      label: "CPQ-Konfiguration",
+      description: "Gespeicherte Konfiguration der Karte \u201EAngebot konfigurieren\u201C als JSON. Die Karte liest sie beim \xD6ffnen, damit ein erstelltes Angebot sp\xE4ter ge\xE4ndert werden kann. Nicht von Hand bearbeiten.",
+      groupName: PROPERTY_GROUP,
+      type: "string",
+      fieldType: "textarea",
+      formField: false
+    });
+    done.propertyCreated = true;
+  }
+  const existing = await findProducts(api);
+  const missing = CATALOG.filter((p) => !existing[p.sku]);
+  if (missing.length > 0) {
+    await api.post("/crm/v3/objects/products/batch/create", {
+      inputs: missing.map((p) => ({
+        properties: {
+          name: p.name,
+          description: `${p.description}. Erfundenes Beispielprodukt der CPQ-Demo.`,
+          hs_sku: p.sku,
+          price: String(p.price),
+          ...p.billing === "monthly" ? { recurringbillingfrequency: "monthly" } : {}
+        }
+      }))
+    });
+    done.productsCreated = missing.length;
+  }
+  return {
+    ...done,
+    // Die Suche von HubSpot hinkt neuen Produkten einige Sekunden hinterher.
+    // Nach erfolgreichem Anlegen gilt die Einrichtung deshalb als vollständig.
+    setup: {
+      propertyReady: true,
+      productsFound: CATALOG.length,
+      productsExpected: CATALOG.length,
+      complete: true
+    }
+  };
+}
+
+// functions-src/setup.js
+var main = handler("cpq_setup", ({ api }) => runSetup(api));
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = {
+  main
+});

@@ -4,7 +4,8 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "test": "node --import ./tests/jsx-loader.mjs --test \"tests/*.test.mjs\""
+    "test": "node scripts/build-functions.mjs --check && node --import ./tests/jsx-loader.mjs --test \"tests/*.test.mjs\"",
+    "build:functions": "node scripts/build-functions.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

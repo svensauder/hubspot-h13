@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { STEPS, initialState, reducer } from "../src/app/cards/cpq/state.js";
+import { STEPS, initialState, reducer, previewCreated } from "../src/app/cards/cpq/state.js";
 import { calculate, bundleOffer, defaultConfig } from "../src/app/cards/cpq/pricing.js";
 
 const run = (actions, state = initialState()) => actions.reduce(reducer, state);
@@ -96,48 +96,31 @@ describe("Lösungen mit einem Klick", () => {
   });
 });
 
-describe("Erstellen und Freigabe", () => {
+describe("Erstellen", () => {
   const atEnd = (actions = []) => run([...actions, { type: "goto", step: 3 }]);
+  const create = (state) => reducer(state, { type: "created", created: previewCreated(calculate(state.config)) });
 
-  it("erstellt nur im letzten Schritt", () => {
-    assert.equal(run([{ type: "create" }]).created, null);
-    assert.equal(reducer(atEnd(), { type: "create" }).created.status, "ready");
+  it("übernimmt ein Ergebnis nur im letzten Schritt", () => {
+    assert.equal(create(run([])).created, null);
+    assert.equal(create(atEnd()).created.status, "ready");
   });
 
-  it("bis 10 % Rabatt: versandbereit, keine Aufgabe", () => {
-    const s = reducer(atEnd([{ type: "setDiscount", value: 10 }]), { type: "create" });
+  it("Vorschau: bis 10 % Rabatt versandbereit, darüber wartet sie auf Freigabe", () => {
+    assert.equal(create(atEnd([{ type: "setDiscount", value: 10 }])).created.status, "ready");
+    const waiting = create(atEnd([{ type: "setDiscount", value: 14 }, { type: "setReason", value: "Wettbewerbsangebot liegt vor" }]));
     assert.deepEqual(
-      { status: s.created.status, task: s.created.task, approved: s.created.approved },
-      { status: "ready", task: false, approved: false },
+      { status: waiting.created.status, preview: waiting.created.preview, n: waiting.created.lineItems, rabatt: waiting.created.discountPercent },
+      { status: "waiting", preview: true, n: 5, rabatt: 14 },
     );
   });
 
-  it("über 10 % ohne Begründung: nichts passiert", () => {
-    const s = reducer(atEnd([{ type: "setDiscount", value: 14 }]), { type: "create" });
-    assert.equal(s.created, null);
-  });
-
-  it("über 10 % mit Begründung: wartet auf Freigabe, Aufgabe entsteht, Freigabe macht versandbereit", () => {
-    const waiting = reducer(
-      atEnd([{ type: "setDiscount", value: 14 }, { type: "setReason", value: "Wettbewerbsangebot liegt vor" }]),
-      { type: "create" },
-    );
-    assert.equal(waiting.created.status, "waiting");
-    assert.equal(waiting.created.task, true);
-    const approved = reducer(waiting, { type: "approve" });
-    assert.equal(approved.created.status, "ready");
-    assert.equal(approved.created.approved, true);
-  });
-
-  it("Freigabe ohne wartendes Angebot ändert nichts", () => {
-    const s = initialState();
-    assert.equal(reducer(s, { type: "approve" }), s);
-    const ready = reducer(atEnd(), { type: "create" });
-    assert.equal(reducer(ready, { type: "approve" }), ready);
+  it("ein leeres Ergebnis beendet nur den laufenden Aufruf", () => {
+    const s = reducer(reducer(atEnd(), { type: "busy", what: "create" }), { type: "created", created: null });
+    assert.deepEqual({ busy: s.busy, created: s.created }, { busy: null, created: null });
   });
 
   it("„Konfiguration ändern“ führt zurück in den letzten Schritt und behält die Konfiguration", () => {
-    const created = reducer(atEnd([qty("ac22", 4)]), { type: "create" });
+    const created = create(atEnd([qty("ac22", 4)]));
     const edited = reducer(created, { type: "edit" });
     assert.equal(edited.created, null);
     assert.equal(edited.step, 3);
@@ -145,7 +128,43 @@ describe("Erstellen und Freigabe", () => {
   });
 
   it("Zurücksetzen stellt den Ausgangszustand her", () => {
-    const s = run([qty("dc150", 3), { type: "setTerm", value: "60" }, { type: "goto", step: 3 }, { type: "create" }, { type: "reset" }]);
+    const s = run([qty("dc150", 3), { type: "setTerm", value: "60" }, { type: "goto", step: 3 }, { type: "created", created: { status: "ready" } }, { type: "reset" }]);
     assert.deepEqual(s, initialState());
+  });
+});
+
+describe("Verbindung zu HubSpot", () => {
+  const setup = { propertyReady: true, productsFound: 16, productsExpected: 16, complete: true };
+
+  it("Laden ohne Gespeichertes: Vorbelegung bleibt, Einrichtung ist bekannt", () => {
+    const s = reducer(reducer(initialState(), { type: "loading" }), { type: "loaded", setup, config: null, created: null });
+    assert.deepEqual({ loading: s.loading, step: s.step, created: s.created, setup: s.setup }, { loading: false, step: 0, created: null, setup });
+    assert.deepEqual(s.config, initialState().config);
+  });
+
+  it("Laden mit Gespeichertem: Konfiguration und Angebot sind wieder da", () => {
+    const config = { ...initialState().config, termMonths: 60 };
+    const s = reducer(initialState(), { type: "loaded", setup, config, created: { status: "ready", version: 2 } });
+    assert.equal(s.config.termMonths, 60);
+    assert.equal(s.created.version, 2);
+    assert.equal(s.step, 3);
+  });
+
+  it("Gespeichertes, das nicht mehr zum Katalog passt, wird verworfen", () => {
+    const s = reducer(initialState(), { type: "loaded", setup, config: { edition: "gibtsnicht" }, created: { status: "ready" } });
+    assert.deepEqual(s.config, initialState().config);
+    assert.equal(s.created, null);
+  });
+
+  it("Fehler beendet Laden und laufenden Aufruf, der nächste Versuch löscht die Meldung", () => {
+    const failed = reducer(reducer(initialState(), { type: "busy", what: "create" }), { type: "failed", error: "kein Zugriff" });
+    assert.deepEqual({ busy: failed.busy, error: failed.error }, { busy: null, error: "kein Zugriff" });
+    assert.equal(reducer(failed, { type: "busy", what: "create" }).error, null);
+    assert.equal(reducer(initialState(), { type: "failed" }).error, "Unbekannter Fehler");
+  });
+
+  it("Zurücksetzen behält den Stand der Einrichtung", () => {
+    const s = reducer(reducer(initialState(), { type: "loaded", setup }), { type: "reset" });
+    assert.deepEqual(s.setup, setup);
   });
 });

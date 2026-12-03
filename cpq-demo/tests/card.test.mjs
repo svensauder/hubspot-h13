@@ -307,14 +307,11 @@ describe("Demo-Drehbuch", () => {
     c.click("Zur Freigabe senden");
     assert.ok(c.alerts().includes("Vorschau: Am Deal ist nichts angelegt"));
     assert.ok(c.alerts().includes("Angebot wartet auf Freigabe"));
-    assert.match(c.text(), /Aufgabe „Rabatt 14 % freigeben“ für die Vertriebsleitung/);
+    assert.ok(c.tags().includes("Wartet auf Freigabe"));
     assert.equal(c.step(), 4);
 
-    // 5. Als Vertriebsleitung freigeben.
-    c.click("Als Vertriebsleitung freigeben");
-    assert.ok(c.alerts().includes("Angebot ist erstellt"));
-    assert.ok(c.tags().includes("Freigegeben"));
-    assert.equal(c.button("Als Vertriebsleitung freigeben"), undefined);
+    // 5. Die Freigabe selbst kommt mit Phase 4; die Karte sagt das.
+    assert.ok(c.alerts().includes("Freigabe folgt im nächsten Ausbauschritt"));
 
     // 6. „Warum dieser Preis?“ ist offen, dann zurücksetzen.
     assert.equal(c.r.find(Accordion).props.open, true);

@@ -7,7 +7,19 @@
     "distribution": "private",
     "auth": {
       "type": "static",
-      "requiredScopes": ["crm.objects.deals.read"]
+      "requiredScopes": [
+        "crm.objects.deals.read",
+        "crm.objects.deals.write",
+        "crm.schemas.deals.read",
+        "crm.schemas.deals.write",
+        "crm.objects.contacts.read",
+        "crm.objects.products.read",
+        "crm.objects.products.write",
+        "crm.objects.line_items.read",
+        "crm.objects.line_items.write",
+        "crm.objects.quotes.read",
+        "crm.objects.quotes.write"
+      ]
     },
     "permittedUrls": {
       "fetch": [],
