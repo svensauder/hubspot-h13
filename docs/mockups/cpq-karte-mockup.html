@@ -1,0 +1,449 @@
+<title>CPQ-Karte am Deal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@300;400;500;600&display=swap">
+<style>
+/* Layout: nachgebaute Deal-Seite in drei Spalten; die Karte sitzt als Tab in der Mitte und nutzt nur Formen, die es als HubSpot-Baustein gibt. Bewusst nur helles Thema, weil die Deal-Seite hell ist. */
+:root{
+  color-scheme:light;
+  --bg:#f5f8fa; --surface:#ffffff; --sunken:#f5f8fa;
+  --ink:#33475b; --muted:#516f90; --faint:#7c98b6; --line:#cbd6e2; --line-soft:#dfe3eb;
+  --link:#007a8c; --primary:#ff7a59; --primary-ink:#ffffff; --primary-dark:#e8603d;
+  --ok:#00a38d; --ok-bg:#e5f8f6; --warn:#b97f10; --warn-bg:#fef8ec; --warn-line:#f5c26b;
+  --danger:#d9364a; --danger-bg:#fdedee; --info-bg:#e5f5f8; --info-line:#7fd1de;
+  --banner:#2d3e50;
+  --font:"Lexend Deca","Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:300;font-size:14px;line-height:1.5}
+button,input,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+
+.banner{background:var(--banner);color:#fff}
+.banner-in{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1440px;margin:0 auto}
+.banner strong{font-weight:500}
+.banner span{color:#c9d6e2;font-size:13px}
+.banner button{background:transparent;border:1px solid #7c98b6;color:#fff;border-radius:3px;padding:5px 12px;cursor:pointer;font-size:13px}
+.banner button:hover{background:#3d5166}
+
+.page{display:grid;grid-template-columns:250px minmax(0,1fr) 280px;gap:16px;max-width:1440px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:1080px){.page{grid-template-columns:minmax(0,1fr)}.mid{order:-1}}
+
+.panel{background:var(--surface);border:1px solid var(--line-soft);border-radius:3px}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;font-weight:500;border-bottom:1px solid var(--line-soft)}
+.panel-b{padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.deal-name{font-size:18px;font-weight:500;line-height:1.3;text-wrap:balance}
+.kv{display:flex;flex-direction:column;gap:2px}
+.kv dt{font-size:12px;color:var(--muted)}
+.kv dd{margin:0;font-weight:400}
+dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.empty{color:var(--faint);font-size:13px}
+.assoc{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+.assoc:last-child{border-bottom:0}
+.assoc b{font-weight:500}
+.flash{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:#fff3d6}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{padding:10px 16px;color:var(--muted);white-space:nowrap;border-bottom:3px solid transparent;font-weight:400}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
+
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:3px;padding:20px;display:flex;flex-direction:column;gap:18px}
+.card-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px}
+.card-h h2{font-size:16px;font-weight:500}
+.card-h span{font-size:12px;color:var(--muted)}
+
+/* StepIndicator */
+.steps{display:flex;list-style:none;margin:0;padding:0}
+.steps li{flex:1;min-width:0;position:relative;text-align:center}
+.steps button{background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:0;font-size:13px;color:var(--muted)}
+.steps .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--surface);position:relative;z-index:1;display:grid;place-items:center;font-size:12px;color:#fff}
+.steps li::before{content:"";position:absolute;top:10px;left:-50%;width:100%;height:2px;background:var(--line)}
+.steps li:first-child::before{display:none}
+.steps li.done::before,.steps li.cur::before{background:var(--ok)}
+.steps li.done .dot{background:var(--ok);border-color:var(--ok)}
+.steps li.cur .dot{border-color:var(--ok);box-shadow:inset 0 0 0 4px var(--surface);background:var(--ok)}
+.steps li.cur button{color:var(--ink);font-weight:500}
+.steps button:focus-visible,.btn:focus-visible,.stepper button:focus-visible,.opt input:focus-visible,.linkbtn:focus-visible,.seg button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+
+/* Statistics */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line-soft);border-radius:3px;background:var(--sunken)}
+.stat{padding:12px 14px;border-left:1px solid var(--line-soft);min-width:0}
+.stat:first-child{border-left:0}
+.stat small{display:block;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:22px;font-weight:500;line-height:1.3}
+.stat em{font-style:normal;font-size:12px;color:var(--ok)}
+.stat em.neutral{color:var(--muted)}
+@media (max-width:560px){.stats{grid-template-columns:1fr}.stat{border-left:0;border-top:1px solid var(--line-soft)}.stat:first-child{border-top:0}.steps button span.lbl{font-size:11px}}
+
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec h3{font-size:14px;font-weight:500}
+.sec > p{color:var(--muted);font-size:13px;max-width:65ch}
+
+/* Produktzeilen */
+.rows{border:1px solid var(--line-soft);border-radius:3px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 14px;border-top:1px solid var(--line-soft)}
+.row:first-child{border-top:0}
+.row .what{flex:1 1 220px;min-width:0}
+.row .what b{font-weight:500;display:block}
+.row .what small{color:var(--muted);font-size:12px;display:block}
+.row .unit{width:120px;text-align:right;color:var(--muted);font-size:13px}
+.row .sum{width:110px;text-align:right;font-weight:500}
+.row.auto{background:var(--info-bg)}
+.row.off{background:var(--sunken)}
+.row.off .what b{color:var(--faint)}
+.stepper{display:inline-flex;border:1px solid var(--line);border-radius:3px;background:var(--surface)}
+.stepper button{width:32px;height:34px;border:0;background:var(--sunken);cursor:pointer;font-size:16px;color:var(--ink)}
+.stepper button:disabled{color:var(--line);cursor:not-allowed}
+.stepper input{width:48px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center;background:var(--surface);-moz-appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
+
+/* Auswahl-Optionen */
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line-soft);cursor:pointer}
+.opt:first-child{border-top:0}
+.opt input{margin-top:3px;width:16px;height:16px;accent-color:var(--link);flex:none}
+.opt .what{flex:1;min-width:0}
+.opt .what b{font-weight:500}
+.opt .what small{display:block;color:var(--muted);font-size:12px}
+.opt .price{text-align:right;font-size:13px;white-space:nowrap}
+.opt.sel{background:var(--info-bg)}
+.opt.locked{cursor:not-allowed;background:var(--sunken)}
+.opt.locked .what b{color:var(--faint)}
+.why{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;font-size:12px;color:var(--muted)}
+
+.tag{display:inline-block;font-size:11px;font-weight:500;padding:1px 8px;border-radius:3px;border:1px solid;white-space:nowrap}
+.tag.info{color:var(--link);border-color:var(--info-line);background:var(--info-bg)}
+.tag.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-bg)}
+.tag.warn{color:var(--warn);border-color:var(--warn-line);background:var(--warn-bg)}
+.tag.danger{color:var(--danger);border-color:var(--danger);background:var(--danger-bg)}
+.tag.mute{color:var(--muted);border-color:var(--line);background:var(--sunken)}
+
+.alert{display:flex;gap:12px;padding:12px 14px;border:1px solid;border-radius:3px;font-size:13px;align-items:flex-start}
+.alert b{font-weight:500;display:block}
+.alert .body{flex:1;min-width:0}
+.alert.info{background:var(--info-bg);border-color:var(--info-line)}
+.alert.tip{background:var(--surface);border-color:var(--line);border-left:1px solid var(--line)}
+.alert.warn{background:var(--warn-bg);border-color:var(--warn-line)}
+.alert.ok{background:var(--ok-bg);border-color:var(--ok)}
+.alert.danger{background:var(--danger-bg);border-color:var(--danger)}
+
+.progress{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.progress .bar{height:8px;border-radius:4px;background:var(--line-soft);overflow:hidden}
+.progress .bar i{display:block;height:100%;background:var(--ok);border-radius:4px;transition:width .25s}
+.progress .cap{display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
+.progress .cap b{color:var(--ink);font-weight:500}
+
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.seg button{border:0;border-left:1px solid var(--line);background:var(--surface);padding:8px 16px;cursor:pointer;text-align:left}
+.seg button:first-child{border-left:0}
+.seg button small{display:block;font-size:12px;color:var(--muted)}
+.seg button.on{background:var(--ink);color:#fff}
+.seg button.on small{color:#c9d6e2}
+
+.btn{border-radius:3px;padding:9px 20px;cursor:pointer;font-weight:500;border:1px solid var(--line);background:var(--surface)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.btn.primary:hover{background:var(--primary-dark)}
+.btn:disabled{background:var(--line-soft);border-color:var(--line-soft);color:var(--faint);cursor:not-allowed}
+.btn.small{padding:5px 12px;font-size:13px}
+.linkbtn{background:none;border:0;padding:0;color:var(--link);cursor:pointer;font-weight:500;text-decoration:underline;font-size:inherit}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line-soft);padding-top:16px}
+.foot .hint{font-size:12px;color:var(--muted)}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line-soft);border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:460px}
+th,td{padding:8px 12px;text-align:left;border-top:1px solid var(--line-soft)}
+thead th{border-top:0;background:var(--sunken);font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.r,th.r{text-align:right}
+tr.grp td{background:var(--sunken);font-weight:500;font-size:12px;color:var(--muted)}
+tr.tot td{font-weight:500}
+
+details{border:1px solid var(--line-soft);border-radius:3px}
+summary{padding:10px 14px;cursor:pointer;font-weight:500;display:flex;justify-content:space-between;gap:12px}
+details ul{list-style:none;margin:0;padding:0 14px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+details li{display:flex;gap:10px;align-items:baseline}
+details li .tag{flex:none;min-width:74px;text-align:center}
+
+textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:3px;padding:8px 10px;background:var(--surface);resize:vertical}
+label.fld{font-size:13px;font-weight:500;display:flex;flex-direction:column;gap:6px}
+.done-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.done-list li{display:flex;gap:10px;align-items:baseline}
+.done-list li::before{content:"✓";color:var(--ok);font-weight:600}
+.done-list li.wait::before{content:"…";color:var(--warn)}
+.inline{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+</style>
+
+<div class="banner"><div class="banner-in">
+  <div><strong>Klickbares Mockup der CPQ-Karte</strong> <span>· Katalog, Preise, Regeln und Deal sind erfunden · es wird nichts nach HubSpot geschrieben</span></div>
+  <button type="button" data-act="reset">Demo zurücksetzen</button>
+</div></div>
+
+<div class="page">
+  <aside class="col" id="left"></aside>
+  <main class="col mid">
+    <div class="tabs"><div class="tab">Übersicht</div><div class="tab">Aktivitäten</div><div class="tab on">Angebot konfigurieren</div></div>
+    <section class="card" id="card"></section>
+  </main>
+  <aside class="col" id="right"></aside>
+</div>
+
+<script>
+const CAT = {
+  ac11:{name:"Wallbox AC 11 kW",desc:"Ein Ladepunkt, Wandmontage",price:890},
+  ac22:{name:"Wallbox AC 22 kW",desc:"Ein Ladepunkt, Wandmontage, schnelleres Laden",price:1190},
+  dc50:{name:"Schnelllader DC 50 kW",desc:"Ein Ladepunkt, Standgerät",price:24900},
+  dc150:{name:"Schnelllader DC 150 kW",desc:"Ein Ladepunkt, Standgerät, für Durchgangsverkehr",price:58000},
+  stand:{name:"Standfuß für Wallbox",desc:"Für Stellplätze ohne Wand, höchstens einer pro Wallbox",price:240},
+  ctrl:{name:"Lastmanagement-Controller",desc:"Verteilt die Anschlussleistung auf alle Ladepunkte",price:1450},
+  instAc:{name:"Installation Wallbox",price:380}, instDc:{name:"Installation Schnelllader",price:2900},
+  training:{name:"Betreiber-Schulung",desc:"Ein halber Tag vor Ort für das Team des Betreibers",price:690}
+};
+const EDITIONS = {
+  basis:{name:"Software Basis",desc:"Überwachung und Störungsmeldung",price:4},
+  betrieb:{name:"Software Betrieb",desc:"Basis plus dynamisches Lastmanagement",price:9},
+  flotte:{name:"Software Flotte",desc:"Betrieb plus Fahrer-Abrechnung und Flottenberichte",price:14}
+};
+const MODS = {
+  public:{name:"Öffentliches Laden",desc:"Abrechnung mit Fremdkunden per Ladekarte und App",price:6},
+  pv:{name:"Solar-Überschussladen",desc:"Lädt bevorzugt mit eigenem Solarstrom",price:3}
+};
+const MAINT = {
+  none:{name:"Keine Wartung",desc:"Störungen werden nach Aufwand berechnet",price:0},
+  basis:{name:"Wartung Basis",desc:"Fernwartung an Werktagen",price:5},
+  premium:{name:"Wartung Premium",desc:"Fernwartung und Techniker vor Ort binnen 24 Stunden",price:12}
+};
+const TERMS = {12:0,36:0.08,60:0.15};
+const DISCOUNT_LIMIT = 10, DISCOUNT_MAX = 30;
+const STEPS = ["Hardware","Software","Service","Konditionen"];
+
+const fresh = () => ({step:0,qty:{ac11:8,ac22:0,dc50:0,dc150:0,stand:0},edition:"betrieb",mods:{public:false,pv:false},install:true,maint:"basis",training:false,term:36,discount:0,reason:"",created:null,flash:false});
+let S = fresh();
+
+const eur = (n,d=0) => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR",minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
+const pct = f => (f*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %";
+const esc = t => String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const r2 = n => Math.round(n*100)/100;
+
+function compute(s){
+  const q=s.qty, ac=q.ac11+q.ac22, dc=q.dc50+q.dc150, lp=ac+dc;
+  const stand=Math.min(q.stand,ac);
+  const hwTier = ac>=25?0.10:ac>=10?0.05:0;
+  const swTier = lp>=50?0.20:lp>=20?0.10:0;
+  const termD = TERMS[s.term];
+  const ctrlWhy=[];
+  if(lp>=5) ctrlWhy.push("ab 5 Ladepunkten Pflicht");
+  if(dc>0) ctrlWhy.push("bei Schnellladern Pflicht");
+  if(s.edition!=="basis") ctrlWhy.push("Voraussetzung für dynamisches Lastmanagement");
+  const ctrl = lp>0 && ctrlWhy.length>0;
+  const pvLocked = dc>0, pubLocked = s.edition==="basis";
+  const pv = s.mods.pv && !pvLocked, pub = s.mods.public && !pubLocked;
+  const forced = dc>0;
+  const install = lp>0 && (s.install||forced);
+  const maint = forced?"premium":s.maint;
+  const bundle = lp>0 && s.edition!=="basis" && maint==="premium" && install;
+  const bundleD = bundle?0.05:0;
+  const fSw=(1-swTier)*(1-termD)*(1-bundleD), fMt=(1-termD)*(1-bundleD);
+  const once=[], rec=[], rules=[];
+  const add=(arr,grp,name,qty,list,factor,note)=>{ if(qty>0){ const unit=r2(list*factor); arr.push({grp,name,qty,list,unit,total:r2(unit*qty),note}); } };
+  add(once,"Hardware",CAT.ac11.name,q.ac11,CAT.ac11.price,1-hwTier);
+  add(once,"Hardware",CAT.ac22.name,q.ac22,CAT.ac22.price,1-hwTier);
+  add(once,"Hardware",CAT.dc50.name,q.dc50,CAT.dc50.price,1);
+  add(once,"Hardware",CAT.dc150.name,q.dc150,CAT.dc150.price,1);
+  add(once,"Hardware",CAT.stand.name,stand,CAT.stand.price,1);
+  if(ctrl) add(once,"Hardware",CAT.ctrl.name,1,CAT.ctrl.price,1,"automatisch ergänzt");
+  if(install){ add(once,"Service",CAT.instAc.name,ac,CAT.instAc.price,1); add(once,"Service",CAT.instDc.name,dc,CAT.instDc.price,1); }
+  if(s.training && lp>0) add(once,"Service",CAT.training.name,1,CAT.training.price,1);
+  if(lp>0){
+    add(rec,"Software",EDITIONS[s.edition].name,lp,EDITIONS[s.edition].price,fSw);
+    if(pub) add(rec,"Software",MODS.public.name,lp,MODS.public.price,fSw);
+    if(pv) add(rec,"Software",MODS.pv.name,lp,MODS.pv.price,fSw);
+    if(maint!=="none") add(rec,"Service",MAINT[maint].name,lp,MAINT[maint].price,fMt);
+  }
+  const sum=a=>r2(a.reduce((t,l)=>t+l.total,0));
+  const onceGross=sum(once), disc=r2(onceGross*s.discount/100), onceNet=r2(onceGross-disc), monthly=sum(rec);
+  const tcv=r2(onceNet+monthly*s.term);
+  const listOnce=r2(once.reduce((t,l)=>t+l.list*l.qty,0)), listMonthly=r2(rec.reduce((t,l)=>t+l.list*l.qty,0));
+  if(ctrl) rules.push(["info","Pflicht","Lastmanagement-Controller ergänzt: "+ctrlWhy.join(", ")+"."]);
+  if(forced) rules.push(["info","Pflicht","Schnelllader im Angebot: Installation und Wartung Premium sind fest gesetzt."]);
+  if(pvLocked) rules.push(["mute","Ausschluss","Solar-Überschussladen ist mit Schnellladern nicht kombinierbar."]);
+  if(pubLocked) rules.push(["mute","Ausschluss","Öffentliches Laden setzt die Edition Betrieb oder Flotte voraus."]);
+  if(hwTier) rules.push(["ok","Staffel",pct(hwTier)+" Mengenrabatt auf "+ac+" Wallboxen."]);
+  if(swTier) rules.push(["ok","Staffel",pct(swTier)+" Mengenrabatt auf Software bei "+lp+" Ladepunkten."]);
+  if(termD) rules.push(["ok","Laufzeit",pct(termD)+" Nachlass auf laufende Preise bei "+s.term+" Monaten."]);
+  if(bundle) rules.push(["ok","Bundle","Rundum-Paket aktiv: 5 % auf alle laufenden Preise."]);
+  if(s.discount>0) rules.push([s.discount>DISCOUNT_LIMIT?"warn":"ok","Rabatt",s.discount+" % auf Einmalpreise"+(s.discount>DISCOUNT_LIMIT?", über der Grenze von "+DISCOUNT_LIMIT+" %: Freigabe nötig.":", innerhalb der Grenze von "+DISCOUNT_LIMIT+" %.")]);
+  return {ac,dc,lp,stand,hwTier,swTier,termD,ctrl,ctrlWhy,pvLocked,pubLocked,pv,pub,forced,install,maint,bundle,once,rec,onceGross,disc,onceNet,monthly,tcv,listOnce,listMonthly,rules,needsApproval:s.discount>DISCOUNT_LIMIT};
+}
+
+/* ---------- Bausteine ---------- */
+const stepper=(key,val,max)=>`<span class="stepper"><button type="button" data-act="qty" data-key="${key}" data-d="-1" aria-label="weniger" ${val<=0?"disabled":""}>−</button><input id="qty-${key}" type="number" min="0" max="${max}" value="${val}" data-qty="${key}" aria-label="Menge"><button type="button" data-act="qty" data-key="${key}" data-d="1" aria-label="mehr" ${val>=max?"disabled":""}>+</button></span>`;
+function prodRow(key,c,max=99){
+  const v=key==="stand"?c.stand:S.qty[key], p=CAT[key], line=[...c.once].find(l=>l.name===p.name);
+  const tier = line && line.unit<line.list ? `<span class="tag ok">−${pct(1-line.unit/line.list)}</span> ` : "";
+  return `<div class="row"><div class="what"><b>${p.name}</b><small>${p.desc}</small></div><div class="unit num">${tier}${eur(line?line.unit:p.price,line&&line.unit%1?2:0)} / Stück</div>${stepper(key,v,max)}<div class="sum num">${line?eur(line.total):"–"}</div></div>`;
+}
+function progress(label,n,tiers,unit){
+  const next=tiers.find(t=>n<t[0]), top=tiers[tiers.length-1][0];
+  const cur=[...tiers].reverse().find(t=>n>=t[0]);
+  const cap = next ? `Noch <b>${next[0]-n} ${unit}</b> bis ${pct(next[1])} Mengenrabatt` : `<b>Höchste Staffel erreicht</b>`;
+  return `<div class="progress"><div class="cap"><span>${label}</span><span>${cur?"Aktuell "+pct(cur[1]):"Noch kein Mengenrabatt"}</span></div><div class="bar"><i style="width:${Math.min(100,n/top*100)}%"></i></div><div class="cap"><span>${cap}</span><span class="num">${n} / ${top}</span></div></div>`;
+}
+function stats(c){
+  const save = r2((c.listOnce+c.listMonthly*S.term)-c.tcv);
+  return `<div class="stats">
+    <div class="stat"><small>Einmalig</small><b class="num">${eur(c.onceNet)}</b>${c.disc>0?`<em>−${eur(c.disc)} Rabatt</em>`:`<em class="neutral">Hardware und Einrichtung</em>`}</div>
+    <div class="stat"><small>Laufend pro Monat</small><b class="num">${eur(c.monthly,2)}</b><em class="neutral">${c.lp} Ladepunkt${c.lp===1?"":"e"} · ${S.term} Monate</em></div>
+    <div class="stat"><small>Vertragswert</small><b class="num">${eur(c.tcv)}</b>${save>0?`<em>${eur(save)} unter Listenpreis</em>`:`<em class="neutral">Listenpreis</em>`}</div>
+  </div>`;
+}
+function rulesLog(c){
+  if(!c.rules.length) return "";
+  return `<details ${S.step===3?"open":""}><summary><span>Warum dieser Preis?</span><span class="tag mute">${c.rules.length} Regel${c.rules.length===1?"":"n"} angewendet</span></summary><ul>${c.rules.map(r=>`<li><span class="tag ${r[0]}">${r[1]}</span><span>${r[2]}</span></li>`).join("")}</ul></details>`;
+}
+
+/* ---------- Schritte ---------- */
+function stepHardware(c){
+  return `<div class="sec"><h3>Ladepunkte</h3><p>Lege fest, wie viele Ladepunkte der Standort bekommt. Pflichtteile ergänzt die Karte selbst.</p>
+    <div class="rows">${prodRow("ac11",c)}${prodRow("ac22",c)}${prodRow("dc50",c,20)}${prodRow("dc150",c,20)}</div>
+    ${progress("Mengenstaffel Wallboxen",c.ac,[[10,0.05],[25,0.10]],"Wallboxen")}</div>
+  <div class="sec"><h3>Zubehör</h3>
+    <div class="rows">${c.ac>0?prodRow("stand",c,c.ac):`<div class="row off"><div class="what"><b>${CAT.stand.name}</b><small>Erst wählbar, wenn eine Wallbox im Angebot ist.</small></div><span class="tag mute">Gesperrt</span></div>`}
+    ${c.ctrl?`<div class="row auto"><div class="what"><b>${CAT.ctrl.name}</b><small>${CAT.ctrl.desc}</small><div class="why"><span class="tag info">Automatisch ergänzt</span>${c.ctrlWhy.join(" · ")}</div></div><div class="unit num">${eur(CAT.ctrl.price)} / Stück</div><div class="sum num">${eur(CAT.ctrl.price)}</div></div>`:""}</div>
+    ${c.dc>0?`<div class="alert info"><div class="body"><b>Schnelllader verändern das Angebot</b>Installation und Wartung Premium sind jetzt Pflicht. Solar-Überschussladen ist nicht mehr wählbar.</div></div>`:""}
+  </div>`;
+}
+function stepSoftware(c){
+  const ed=Object.entries(EDITIONS).map(([k,e])=>`<label class="opt ${S.edition===k?"sel":""}"><input type="radio" name="edition" id="ed-${k}" value="${k}" ${S.edition===k?"checked":""}><span class="what"><b>${e.name}</b><small>${e.desc}</small></span><span class="price num">${eur(e.price)}<br><small>je Ladepunkt / Monat</small></span></label>`).join("");
+  const mod=(k,locked,on,reason,fix)=>`<label class="opt ${locked?"locked":on?"sel":""}"><input type="checkbox" id="mod-${k}" data-mod="${k}" ${on?"checked":""} ${locked?"disabled":""}><span class="what"><b>${MODS[k].name}</b><small>${MODS[k].desc}</small>${locked?`<span class="why"><span class="tag mute">Gesperrt</span>${reason} ${fix||""}</span>`:""}</span><span class="price num">${eur(MODS[k].price)}<br><small>je Ladepunkt / Monat</small></span></label>`;
+  return `<div class="sec"><h3>Edition</h3><p>Die Edition gilt für alle ${c.lp} Ladepunkte.</p><div class="rows">${ed}</div>
+    ${progress("Mengenstaffel Software",c.lp,[[20,0.10],[50,0.20]],"Ladepunkte")}</div>
+  <div class="sec"><h3>Zusatzmodule</h3><div class="rows">
+    ${mod("public",c.pubLocked,c.pub,"Braucht die Edition Betrieb oder Flotte.",`<button type="button" class="linkbtn" data-act="fix-edition">Auf Betrieb wechseln</button>`)}
+    ${mod("pv",c.pvLocked,c.pv,"Mit Schnellladern nicht kombinierbar.","")}
+  </div></div>`;
+}
+function stepService(c){
+  const mt=Object.entries(MAINT).map(([k,m])=>{ const locked=c.forced&&k!=="premium", on=c.maint===k;
+    return `<label class="opt ${locked?"locked":on?"sel":""}"><input type="radio" name="maint" id="mt-${k}" value="${k}" ${on?"checked":""} ${locked?"disabled":""}><span class="what"><b>${m.name}</b><small>${m.desc}</small>${locked?`<span class="why"><span class="tag mute">Gesperrt</span>Bei Schnellladern ist Wartung Premium Pflicht.</span>`:""}</span><span class="price num">${m.price?eur(m.price)+"<br><small>je Ladepunkt / Monat</small>":"–"}</span></label>`;}).join("");
+  let tip="";
+  if(!c.bundle && c.lp>0 && S.edition!=="basis"){
+    const alt=compute({...S,install:true,maint:"premium"});
+    const dM=r2(alt.monthly-c.monthly), dO=r2(alt.onceNet-c.onceNet);
+    const full=r2(c.lp*(MAINT.premium.price-MAINT[c.maint].price)*(1-c.termD));
+    tip=`<div class="alert tip"><div class="body"><b>Empfehlung: Rundum-Paket</b>Mit Installation und Wartung Premium gibt es 5 % auf alle laufenden Preise. Der Mehrpreis beträgt dann ${eur(dM,2)} pro Monat statt ${eur(full,2)}${dO>0?", dazu einmalig "+eur(dO)+" für die Installation":""}.</div><button type="button" class="btn small" data-act="bundle">Paket übernehmen</button></div>`;
+  } else if(c.bundle){
+    tip=`<div class="alert ok"><div class="body"><b>Rundum-Paket aktiv</b>Software ab Betrieb, Installation und Wartung Premium: 5 % auf alle laufenden Preise.</div></div>`;
+  }
+  return `<div class="sec"><h3>Einrichtung</h3><div class="rows">
+    <label class="opt ${c.forced?"locked":c.install?"sel":""}"><input type="checkbox" id="install" data-flag="install" ${c.install?"checked":""} ${c.forced?"disabled":""}><span class="what"><b>Installation und Inbetriebnahme</b><small>Montage, Anschluss und Abnahme aller Ladepunkte</small>${c.forced?`<span class="why"><span class="tag info">Pflicht</span>Schnelllader dürfen nur mit Installation verkauft werden.</span>`:""}</span><span class="price num">${eur(CAT.instAc.price)} je Wallbox<br><small>${eur(CAT.instDc.price)} je Schnelllader</small></span></label>
+    <label class="opt ${S.training?"sel":""}"><input type="checkbox" id="training" data-flag="training" ${S.training?"checked":""}><span class="what"><b>${CAT.training.name}</b><small>${CAT.training.desc}</small></span><span class="price num">${eur(CAT.training.price)}<br><small>einmalig</small></span></label>
+  </div></div>
+  <div class="sec"><h3>Wartung</h3><div class="rows">${mt}</div>${tip}</div>`;
+}
+function posTable(c){
+  const rows=(arr,per)=>{ let g="",h=""; arr.forEach(l=>{ if(l.grp!==g){g=l.grp;h+=`<tr class="grp"><td colspan="4">${g}${per}</td></tr>`;} h+=`<tr><td>${l.name}${l.note?` <span class="tag info">${l.note}</span>`:""}</td><td class="r num">${l.qty}</td><td class="r num">${eur(l.unit,l.unit%1?2:0)}${l.unit<l.list?` <span class="tag ok">−${pct(1-l.unit/l.list)}</span>`:""}</td><td class="r num">${eur(l.total,l.total%1?2:0)}</td></tr>`;}); return h; };
+  return `<div class="tbl-wrap"><table><thead><tr><th>Position</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Summe</th></tr></thead><tbody>
+    ${rows(c.once," · einmalig")}
+    ${c.disc>0?`<tr><td colspan="3">Rabatt ${S.discount} % auf Einmalpreise</td><td class="r num">−${eur(c.disc,c.disc%1?2:0)}</td></tr>`:""}
+    <tr class="tot"><td colspan="3">Summe einmalig</td><td class="r num">${eur(c.onceNet,c.onceNet%1?2:0)}</td></tr>
+    ${rows(c.rec," · pro Monat")}
+    <tr class="tot"><td colspan="3">Summe pro Monat</td><td class="r num">${eur(c.monthly,2)}</td></tr>
+  </tbody></table></div>`;
+}
+function stepTerms(c){
+  const seg=Object.entries(TERMS).map(([t,d])=>`<button type="button" data-act="term" data-t="${t}" class="${S.term==t?"on":""}">${t} Monate<small>${d?pct(d)+" Nachlass":"Listenpreis"}</small></button>`).join("");
+  const level=S.discount===0?["mute","Kein Rabatt"]:S.discount<=DISCOUNT_LIMIT?["ok","Innerhalb der Grenze"]:["warn","Freigabe nötig"];
+  return `<div class="sec"><h3>Laufzeit</h3><p>Der Nachlass gilt für Software und Wartung.</p><div><div class="seg" role="group" aria-label="Laufzeit">${seg}</div></div></div>
+  <div class="sec"><h3>Rabatt auf Einmalpreise</h3><p>Bis ${DISCOUNT_LIMIT} % darfst du selbst vergeben. Darüber entscheidet die Vertriebsleitung.</p>
+    <div class="inline">${`<span class="stepper"><button type="button" data-act="disc" data-d="-1" aria-label="weniger Rabatt" ${S.discount<=0?"disabled":""}>−</button><input id="discount" type="number" min="0" max="${DISCOUNT_MAX}" value="${S.discount}" data-disc aria-label="Rabatt in Prozent"><button type="button" data-act="disc" data-d="1" aria-label="mehr Rabatt" ${S.discount>=DISCOUNT_MAX?"disabled":""}>+</button></span>`}<span>%</span><span class="tag ${level[0]}">${level[1]}</span>${c.disc>0?`<span class="num">entspricht ${eur(c.disc)}</span>`:""}</div>
+    ${c.needsApproval?`<div class="alert warn"><div class="body"><b>${S.discount} % liegen über deiner Grenze von ${DISCOUNT_LIMIT} %</b>Das Angebot entsteht als Entwurf und geht erst nach der Freigabe an den Kunden. Die Vertriebsleitung bekommt eine Aufgabe mit deiner Begründung.</div></div>
+    <label class="fld" for="reason">Begründung für die Vertriebsleitung<textarea id="reason" placeholder="Zum Beispiel: Wettbewerbsangebot liegt vor, Rahmenvertrag über drei Standorte in Aussicht.">${esc(S.reason)}</textarea></label>`:""}
+  </div>
+  <div class="sec"><h3>Positionen</h3>${posTable(c)}</div>`;
+}
+function result(c){
+  const cr=S.created, wait=cr.status==="wait";
+  return `<div class="alert ${wait?"warn":"ok"}"><div class="body"><b>${wait?"Angebot wartet auf Freigabe":"Angebot ist erstellt"}</b>${wait?"Der Entwurf liegt am Deal. Versenden kannst du ihn erst nach der Freigabe.":"Der Link zum Angebot liegt am Deal und kann an den Kunden gehen."}</div><span class="tag ${wait?"warn":"ok"}">${wait?"Wartet auf Freigabe":cr.approved?"Freigegeben":"Versandbereit"}</span></div>
+  <div class="sec"><h3>Das hat die Karte am Deal angelegt</h3><ul class="done-list">
+    <li>${c.once.length+c.rec.length} Positionen als Line Items, verknüpft mit der Produktbibliothek</li>
+    <li>Deal-Betrag auf ${eur(c.tcv)} gesetzt (Vertragswert über ${S.term} Monate)</li>
+    <li>Angebot „${cr.title}“ ${wait?"als Entwurf":"mit Link zum Versenden"}</li>
+    ${cr.task?`<li class="${wait?"wait":""}">Aufgabe „Rabatt ${S.discount} % freigeben“ für die Vertriebsleitung${wait?"":" (erledigt)"}</li>`:""}
+    <li>Konfiguration am Deal gespeichert, damit du sie später ändern kannst</li>
+  </ul></div>
+  ${wait?`<div class="alert info"><div class="body"><b>Nur in der Demo</b>Spiele die Vertriebsleitung und gib den Rabatt frei, um den zweiten Teil des Ablaufs zu zeigen.</div><button type="button" class="btn small" data-act="approve">Als Vertriebsleitung freigeben</button></div>`:""}
+  <div class="sec"><h3>Positionen</h3>${posTable(c)}</div>`;
+}
+
+/* ---------- Rendern ---------- */
+function render(){
+  const c=compute(S), cr=S.created;
+  const steps=`<ol class="steps">${STEPS.map((n,i)=>`<li class="${cr||i<S.step?"done":i===S.step?"cur":""}"><button type="button" data-act="goto" data-i="${i}" ${i===S.step&&!cr?'aria-current="step"':""}><span class="dot">${cr||i<S.step?"✓":""}</span><span class="lbl">${n}</span></button></li>`).join("")}</ol>`;
+  const body = cr?result(c):[stepHardware,stepSoftware,stepService,stepTerms][S.step](c);
+  const last=S.step===3, noLp=c.lp===0, needReason=c.needsApproval&&S.reason.trim().length<10;
+  let foot;
+  if(cr) foot=`<div class="foot"><span class="hint">Eine Änderung erzeugt eine neue Version des Angebots.</span><button type="button" class="btn" data-act="edit">Konfiguration ändern</button></div>`;
+  else foot=`<div class="foot"><button type="button" class="btn" data-act="back" ${S.step===0?"disabled":""}>Zurück</button><span class="hint" id="foot-hint">${noLp?"Wähle mindestens einen Ladepunkt.":last&&needReason?"Begründung fehlt (mindestens 10 Zeichen).":""}</span>${last?`<button type="button" class="btn primary" id="create" data-act="create" ${noLp||needReason?"disabled":""}>${c.needsApproval?"Zur Freigabe senden":"Angebot erstellen"}</button>`:`<button type="button" class="btn primary" data-act="next" ${noLp?"disabled":""}>Weiter zu ${STEPS[S.step+1]}</button>`}</div>`;
+  document.getElementById("card").innerHTML=`<div class="card-h"><h2>Angebot konfigurieren</h2><span>Beispielkatalog Ladeinfrastruktur · Preise netto</span></div>${steps}${stats(c)}${body}${rulesLog(c)}${foot}`;
+
+  const f=S.flash?" flash":"";
+  document.getElementById("left").innerHTML=`<div class="panel"><div class="panel-b"><span class="tag mute" style="align-self:flex-start">Erfundener Beispiel-Deal</span><div class="deal-name">Parkhaus Nordkai · Ladeinfrastruktur</div><dl>
+    <div class="kv${cr?f:""}"><dt>Betrag</dt><dd class="num">${cr?eur(c.tcv):"–"}</dd></div>
+    <div class="kv"><dt>Deal-Phase</dt><dd>Angebot</dd></div>
+    <div class="kv"><dt>Abschlussdatum</dt><dd>31.01.2027</dd></div>
+    <div class="kv"><dt>Unternehmen</dt><dd>Beispiel Parkraum GmbH</dd></div>
+    <div class="kv${cr?f:""}"><dt>Angebotsstatus</dt><dd>${!cr?"Noch kein Angebot":cr.status==="wait"?"Wartet auf Freigabe":cr.approved?"Freigegeben":"Versandbereit"}</dd></div>
+  </dl></div></div>`;
+  const all=[...c.once,...c.rec];
+  document.getElementById("right").innerHTML=`<div class="panel"><div class="panel-h"><span>Line Items (${cr?all.length:0})</span></div><div class="panel-b${cr?f:""}">${cr?all.map(l=>`<div class="assoc"><b>${l.name}</b><span class="num">${l.qty} × ${eur(l.unit,l.unit%1?2:0)}${c.rec.includes(l)?" / Monat":""}</span></div>`).join(""):`<span class="empty">Entstehen, sobald die Karte das Angebot erstellt.</span>`}</div></div>
+  <div class="panel"><div class="panel-h"><span>Angebote (${cr?1:0})</span></div><div class="panel-b${cr?f:""}">${cr?`<div class="assoc"><b>${cr.title}</b><span class="num">${eur(c.tcv)} · gültig 30 Tage</span><span><span class="tag ${cr.status==="wait"?"warn":"ok"}">${cr.status==="wait"?"Wartet auf Freigabe":cr.approved?"Freigegeben":"Versandbereit"}</span></span></div>`:`<span class="empty">Noch kein Angebot.</span>`}</div></div>
+  ${cr&&cr.task?`<div class="panel"><div class="panel-h"><span>Aufgaben (1)</span></div><div class="panel-b${f}"><div class="assoc"><b>Rabatt ${S.discount} % freigeben</b><span>${esc(S.reason)}</span><span><span class="tag ${cr.status==="wait"?"warn":"ok"}">${cr.status==="wait"?"Offen":"Erledigt"}</span></span></div></div></div>`:""}`;
+  S.flash=false;
+}
+
+/* ---------- Ereignisse ---------- */
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,isNaN(n)?a:n));
+function setQty(key,val){
+  const max=key==="stand"?S.qty.ac11+S.qty.ac22:(key.startsWith("dc")?20:99);
+  S.qty[key]=clamp(val,0,max);
+  S.qty.stand=Math.min(S.qty.stand,S.qty.ac11+S.qty.ac22);
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.disabled) return;
+  const a=b.dataset.act, c=compute(S);
+  if(a==="reset") S=fresh();
+  else if(a==="qty") setQty(b.dataset.key,(b.dataset.key==="stand"?c.stand:S.qty[b.dataset.key])+ +b.dataset.d);
+  else if(a==="goto"){ if(c.lp>0||+b.dataset.i===0){ S.step=+b.dataset.i; S.created=null; } }
+  else if(a==="next") S.step=Math.min(3,S.step+1);
+  else if(a==="back") S.step=Math.max(0,S.step-1);
+  else if(a==="fix-edition") S.edition="betrieb";
+  else if(a==="bundle"){ S.install=true; S.maint="premium"; }
+  else if(a==="term") S.term=+b.dataset.t;
+  else if(a==="disc") S.discount=clamp(S.discount+ +b.dataset.d,0,DISCOUNT_MAX);
+  else if(a==="create"){ S.created={title:"Ladeinfrastruktur Parkhaus Nordkai, Version 1",status:c.needsApproval?"wait":"ready",task:c.needsApproval,approved:false}; S.flash=true; }
+  else if(a==="approve"){ S.created.status="ready"; S.created.approved=true; S.flash=true; }
+  else if(a==="edit"){ S.created=null; S.step=3; }
+  render();
+  if(a==="next"||a==="back"||a==="goto"||a==="create"||a==="edit") document.getElementById("card").scrollIntoView({block:"nearest"});
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.qty) setQty(t.dataset.qty,parseInt(t.value,10));
+  else if(t.name==="edition") S.edition=t.value;
+  else if(t.name==="maint") S.maint=t.value;
+  else if(t.dataset.mod) S.mods[t.dataset.mod]=t.checked;
+  else if(t.dataset.flag) S[t.dataset.flag]=t.checked;
+  else if("disc" in t.dataset) S.discount=clamp(parseInt(t.value,10),0,DISCOUNT_MAX);
+  else return;
+  render();
+});
+document.addEventListener("input",e=>{
+  if(e.target.id!=="reason") return;
+  S.reason=e.target.value;
+  const ok=S.reason.trim().length>=10, btn=document.getElementById("create"), hint=document.getElementById("foot-hint");
+  if(btn) btn.disabled=!ok;
+  if(hint) hint.textContent=ok?"":"Begründung fehlt (mindestens 10 Zeichen).";
+});
+render();
+</script>
