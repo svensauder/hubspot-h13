@@ -221,11 +221,14 @@ const Positions = ({ result }) => {
 // zusammen, dass die Zahl nicht mehr zu sehen ist.
 const COL = { price: 110, quantity: 130, total: 110 };
 
+// Zahl und Einheit bleiben zusammen: „11 kW“ bricht nicht um.
+const keepUnits = (name) => name.replace(/(\d) kW/g, "$1\u00a0kW");
+
 const QuantityTable = ({ children }) => (
   <Table density="condensed">
     <TableHead>
       <TableRow>
-        <TableHeader>Position</TableHeader>
+        <TableHeader width="max">Position</TableHeader>
         <TableHeader align="right" width={COL.price}>Stückpreis</TableHeader>
         <TableHeader width={COL.quantity}>Menge</TableHeader>
         <TableHeader align="right" width={COL.total}>Summe</TableHeader>
@@ -240,9 +243,9 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
   const line = findLine(result, productKey);
   return (
     <TableRow>
-      <TableCell>
+      <TableCell width="max">
         <Flex direction="column" gap="flush">
-          <Text format={{ fontWeight: "demibold" }}>{product.name}</Text>
+          <Text format={{ fontWeight: "demibold" }}>{keepUnits(product.name)}</Text>
           <Text variant="microcopy">{lockedReason ?? product.description}</Text>
           {lockedReason ? <Tag variant="default">Gesperrt</Tag> : null}
         </Flex>
@@ -276,7 +279,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
 
 const ControllerRow = ({ reasons }) => (
   <TableRow>
-    <TableCell>
+    <TableCell width="max">
       <Flex direction="column" gap="flush">
         <Text format={{ fontWeight: "demibold" }}>{PRODUCTS.controller.name}</Text>
         <Text variant="microcopy">{PRODUCTS.controller.description}</Text>

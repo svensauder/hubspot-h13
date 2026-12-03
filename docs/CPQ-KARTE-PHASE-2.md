@@ -7,7 +7,7 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 
 | Was | Wert |
 |---|---|
-| Build | 5, erfolgreich, ausgeliefert (Build 2 bis 4 waren frühere Fassungen der Oberfläche) |
+| Build | 6, erfolgreich, ausgeliefert (Build 2 bis 5 waren frühere Fassungen der Oberfläche) |
 | Karte | „Angebot konfigurieren“ zeigt jetzt den Konfigurator statt des Platzhalters |
 | Scopes, App, Tab | unverändert |
 
@@ -101,10 +101,16 @@ Bleibt so: „Zurücksetzen“ erscheint als fetter Text ohne Rahmen. So stellt
 HubSpot die sekundäre Knopf-Variante dar; eine eigene Gestaltung ist mit den
 Bausteinen nicht möglich.
 
-Offen nach Build 5:
+### Befunde aus Build 5 (vierte Runde, Schritt Hardware) und was Build 6 ändert
 
-- ob die Zahl im Mengenfeld jetzt sichtbar ist und 130 Pixel reichen,
-- ob die Kacheln gleich hoch sind.
+Die Zahl im Mengenfeld ist sichtbar, die drei Kacheln sind gleich hoch.
+
+| Befund | Ursache | Änderung |
+|---|---|---|
+| „Wallbox AC 11 kW“ bricht vor „kW“ um, die Spalte Position bleibt schmal | die Tabelle verteilt freie Breite weiter auf alle Spalten | Spalte Position mit `width="max"`; geschütztes Leerzeichen zwischen Zahl und Einheit |
+
+Offen nach Build 6: ob die Spalte Position jetzt breiter ist. Das ist ein
+Schönheitspunkt; der Ablauf funktioniert auch ohne.
 
 ## Prüfen im Test-Account (5 Minuten)
 
