@@ -157,6 +157,7 @@ describe("Erstellen", () => {
       hs_title: "Ladeinfrastruktur Parkhaus Nordkai, Version 1",
       hs_expiration_date: "2027-01-02",
       hs_template_type: "CPQ_QUOTE",
+      hs_status: "DRAFT",
       hs_sender_company_name: "Beispiel Ladetechnik GmbH",
       hs_sender_firstname: "Demo",
       hs_sender_lastname: "Vertrieb",
@@ -245,6 +246,24 @@ describe("Erstellen", () => {
     const { created } = await createQuote(api, "77", defaultConfig(), NOW);
     assert.equal(created.status, "draft");
     assert.match(created.warnings[0], /Vorlage fehlt/);
+  });
+
+  it("lehnt HubSpot das Veröffentlichen direkt nach dem Anlegen ab, folgt ein zweiter Versuch", async () => {
+    const api = fakeApi();
+    let refusals = 1;
+    const patch = api.patch;
+    api.patch = async (path, body) => {
+      if (path.includes("/quotes/") && body.properties.hs_status === "APPROVAL_NOT_NEEDED" && refusals-- > 0) {
+        await patch(path, body);
+        throw new ApiError(400, "Validation Error: CPQ Quotes cannot be published on create.");
+      }
+      return patch(path, body);
+    };
+    const waits = [];
+    const { created } = await createQuote(api, "77", defaultConfig(), NOW, async (ms) => waits.push(ms));
+    assert.equal(created.status, "ready");
+    assert.deepEqual(find(api, "PATCH", "/crm/v3/objects/quotes/").map((c) => c.body.properties.hs_status), ["APPROVAL_NOT_NEEDED", "DRAFT", "APPROVAL_NOT_NEEDED"]);
+    assert.equal(waits.length, 1);
   });
 
   it("fehlende Produkte: Positionen entstehen trotzdem, mit Hinweis", async () => {

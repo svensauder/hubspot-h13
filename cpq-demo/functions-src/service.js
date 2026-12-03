@@ -165,7 +165,26 @@ export const QUOTE_SENDER = {
   hs_sender_email: "vertrieb@example.com",
 };
 
-export async function createQuote(api, dealId, inputConfig, now = new Date()) {
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Veröffentlichen heißt: Status auf APPROVAL_NOT_NEEDED setzen. HubSpot lehnt
+// das direkt nach dem Anlegen manchmal ab („cannot be published on create“).
+// Dann den Entwurf ausdrücklich bestätigen, kurz warten und es einmal
+// wiederholen.
+async function publishQuote(api, quoteId, wait) {
+  const path = `/crm/v3/objects/quotes/${quoteId}`;
+  const publish = () => api.patch(path, { properties: { hs_status: "APPROVAL_NOT_NEEDED" } });
+  try {
+    await publish();
+  } catch (error) {
+    if (!/published on create/i.test(error?.message ?? "")) throw error;
+    await api.patch(path, { properties: { hs_status: "DRAFT" } });
+    await wait(2500);
+    await publish();
+  }
+}
+
+export async function createQuote(api, dealId, inputConfig, now = new Date(), wait = pause) {
   const result = calculate(inputConfig);
   if (!result.canCreate) {
     return { ok: false, error: result.blockers.map((b) => b.text).join(" ") };
@@ -225,6 +244,7 @@ export async function createQuote(api, dealId, inputConfig, now = new Date()) {
         hs_title: title,
         hs_expiration_date: isoDate(expires),
         hs_template_type: "CPQ_QUOTE",
+        hs_status: "DRAFT",
         ...QUOTE_SENDER,
       },
       associations: [
@@ -247,7 +267,7 @@ export async function createQuote(api, dealId, inputConfig, now = new Date()) {
     warnings.push("Am Deal hängt kein Kontakt. Das Angebot bleibt deshalb ein Entwurf.");
   } else if (quoteId) {
     try {
-      await api.patch(`/crm/v3/objects/quotes/${quoteId}`, { properties: { hs_status: "APPROVAL_NOT_NEEDED" } });
+      await publishQuote(api, quoteId, wait);
       const published = await api.get(`/crm/v3/objects/quotes/${quoteId}?properties=hs_quote_link,hs_status`);
       quoteLink = published.properties?.hs_quote_link ?? null;
       status = "ready";

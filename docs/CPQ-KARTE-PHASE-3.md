@@ -12,7 +12,7 @@ selbst. Der Abschnitt „So prüfst du es“ ist deshalb der eigentliche Abschlu
 
 | Was | Wert |
 |---|---|
-| Build | 9, erfolgreich, ausgeliefert (Build 8: Angebot blieb Entwurf, weil der Absender fehlte) |
+| Build | 10, erfolgreich, ausgeliefert (Build 8: Absender fehlte; Build 9: HubSpot lehnte das Veröffentlichen direkt nach dem Anlegen ab) |
 | App | neu installiert, weil sie mehr Berechtigungen braucht |
 | Functions | `cpq_load`, `cpq_setup`, `cpq_create` |
 | Feldgruppe am Deal | `cpq_demo` („CPQ-Demo“), angelegt über die API |
@@ -45,7 +45,7 @@ deshalb kann Claude das Ergebnis nicht per API nachprüfen.
 | `cpq-demo/scripts/build-functions.mjs` | baut je Function eine Datei, damit Karte und Server dieselben Preisregeln nutzen |
 | `cpq-demo/src/app/functions/Cpq*.js` | **generiert**, nicht von Hand ändern. `npm test` schlägt fehl, wenn sie veraltet sind |
 | `cpq-demo/src/app/cards/cpq/backend.js` | Verbindung der Karte zu den Functions |
-| `cpq-demo/tests/service.test.mjs`, `backend.test.mjs` | 36 neue Tests, insgesamt 129 |
+| `cpq-demo/tests/service.test.mjs`, `backend.test.mjs` | 37 neue Tests, insgesamt 130 |
 
 ## Was ein Klick auf „Angebot erstellen“ tut
 
