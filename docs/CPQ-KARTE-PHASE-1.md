@@ -64,7 +64,7 @@ cd cpq-demo
 npm test
 ```
 
-Erwartet: 49 Tests, 0 Fehler. Node gibt dabei eine Warnung zum Modultyp aus;
+Erwartet in Phase 1: 49 Tests, 0 Fehler. Seit Phase 2 sind es 91. Node gibt dabei eine Warnung zum Modultyp aus;
 sie ist ohne Folgen.
 
 ## Zurücknehmen
@@ -73,8 +73,8 @@ Den Commit zurücknehmen. In HubSpot gibt es nichts zurückzunehmen.
 
 ## Offen für Phase 2 und 3
 
-- Ob der Build von HubSpot den Unterordner `cards/cpq/` einbindet, zeigt der
-  erste Upload in Phase 2.
+- Der Build von HubSpot bindet den Unterordner `cards/cpq/` ein (geklärt in
+  Phase 2, Build 2).
 - Ob die Functions dieselbe Datei aus `cards/cpq/` einbinden können, zeigt
   Phase 3. Rückfallweg: Kopie beim Upload und ein Test, der beide Stände
   vergleicht.

@@ -277,3 +277,34 @@ export function calculate(input) {
     canCreate: blockers.length === 0,
   };
 }
+
+// Empfehlung „Rundum-Paket“: Was kostet es, auf Installation und Wartung
+// Premium zu wechseln, und was würde Premium ohne Paket-Nachlass kosten?
+// Gibt null zurück, wenn das Paket schon aktiv oder nicht erreichbar ist.
+export function bundleOffer(input) {
+  const current = calculate(input);
+  const { config, counts, effective, rates } = current;
+  if (effective.bundle || counts.chargePoints === 0) return null;
+  if (!RULES.bundle.editions.includes(config.edition)) return null;
+
+  const withBundle = calculate({
+    ...config,
+    installation: true,
+    maintenance: RULES.bundle.maintenance,
+  });
+  const currentMaintenance = MAINTENANCE[effective.maintenance];
+  const premiumPrice = PRODUCTS[MAINTENANCE[RULES.bundle.maintenance]].price;
+  const currentPrice = currentMaintenance ? PRODUCTS[currentMaintenance].price : 0;
+
+  return {
+    // Mehrpreis pro Monat mit Paket-Nachlass.
+    monthlyDelta: round2(withBundle.totals.monthly - current.totals.monthly),
+    // Mehrpreis pro Monat, wenn nur die Wartung wechselt, ohne Nachlass.
+    monthlyDeltaWithoutBundle: round2(
+      counts.chargePoints * (premiumPrice - currentPrice) * (1 - rates.term),
+    ),
+    // Einmaliger Mehrpreis, falls die Installation dazukommt.
+    onceDelta: round2(withBundle.totals.onceNet - current.totals.onceNet),
+    rate: RULES.bundle.rate,
+  };
+}

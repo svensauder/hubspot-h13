@@ -1,10 +1,11 @@
 # Plan: CPQ-Karte am Deal als Vorzeige-Beispiel
 
-Stand: 03.12.2026. Phase 0 und 1 sind ausgeführt, siehe
-`docs/CPQ-KARTE-PHASE-0.md` und `docs/CPQ-KARTE-PHASE-1.md`.
+Stand: 03.12.2026. Phase 0 bis 2 sind ausgeführt, siehe
+`docs/CPQ-KARTE-PHASE-0.md`, `-PHASE-1.md` und `-PHASE-2.md`.
 Die leere Karte ist im Test-Account 149288845 hochgeladen, installiert und
 als Tab am Deal sichtbar. Katalog, Regeln und Preisrechnung liegen mit Tests
-unter `cpq-demo/`. Im Portal 2368160 ist
+unter `cpq-demo/`. Der Konfigurator mit vier Schritten ist als Build 2
+ausgeliefert und schreibt noch nicht nach HubSpot. Im Portal 2368160 ist
 nichts geändert.
 Klickbares Mockup: `docs/mockups/cpq-karte-mockup.html`.
 
