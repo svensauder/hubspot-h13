@@ -5,7 +5,6 @@ import React, { useReducer, useState } from "react";
 import {
   Accordion,
   Alert,
-  AutoGrid,
   Box,
   Button,
   Checkbox,
@@ -49,22 +48,25 @@ const Section = ({ title, hint, children }) => (
   </Flex>
 );
 
-// Drei Kennzahlen als kompakte Kacheln. Der Baustein Statistics stellt in der
-// mittleren Spalte nur zwei nebeneinander und braucht sehr viel Höhe.
+// Drei Kennzahlen als kompakte Kacheln in einer Zeile mit drei gleich breiten
+// Spalten. Statistics und AutoGrid stellen in der mittleren Spalte nur zwei
+// nebeneinander.
 const Stat = ({ id, label, value, note }) => (
-  <Tile compact>
-    <Flex direction="column" gap="flush">
-      <Text variant="microcopy">{label}</Text>
-      <Heading testId={`stat-${id}`}>{value}</Heading>
-      <Text variant="microcopy" testId={`stat-${id}-note`}>{note}</Text>
-    </Flex>
-  </Tile>
+  <Box flex={1}>
+    <Tile compact>
+      <Flex direction="column" gap="flush">
+        <Text variant="microcopy">{label}</Text>
+        <Heading testId={`stat-${id}`}>{value}</Heading>
+        <Text variant="microcopy" testId={`stat-${id}-note`}>{note}</Text>
+      </Flex>
+    </Tile>
+  </Box>
 );
 
 const Stats = ({ result }) => {
   const { totals, counts, config } = result;
   return (
-    <AutoGrid columnWidth={170} flexible gap="small">
+    <Flex direction="row" gap="small" align="stretch">
       <Stat
         id="once"
         label="Einmalig"
@@ -83,7 +85,7 @@ const Stats = ({ result }) => {
         value={euro(totals.contractValue)}
         note={totals.savings > 0 ? `${euro(totals.savings)} unter Listenpreis` : "Listenpreis"}
       />
-    </AutoGrid>
+    </Flex>
   );
 };
 
@@ -147,7 +149,7 @@ const Positions = ({ result }) => {
         out.push(
           <TableRow key={`group-${line.billing}-${group}`}>
             <TableCell colSpan={4}>
-              <Text format={{ fontWeight: "demibold" }}>
+              <Text inline format={{ fontWeight: "demibold" }}>
                 {GROUP_LABELS[group]} · {suffix}
               </Text>
             </TableCell>
@@ -176,10 +178,10 @@ const Positions = ({ result }) => {
   const totalRow = (key, label, value) => (
     <TableRow key={key}>
       <TableCell colSpan={3}>
-        <Text format={{ fontWeight: "bold" }}>{label}</Text>
+        <Text inline format={{ fontWeight: "bold" }}>{label}</Text>
       </TableCell>
       <TableCell align="right">
-        <Text format={{ fontWeight: "bold" }}>{value}</Text>
+        <Text inline format={{ fontWeight: "bold" }}>{value}</Text>
       </TableCell>
     </TableRow>
   );
@@ -260,7 +262,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
         />
       </TableCell>
       <TableCell align="right" width="min">
-        <Text format={{ fontWeight: "demibold" }}>{line ? euro(line.total) : "–"}</Text>
+        <Text inline format={{ fontWeight: "demibold" }}>{line ? euro(line.total) : "–"}</Text>
       </TableCell>
     </TableRow>
   );
@@ -279,7 +281,7 @@ const ControllerRow = ({ reasons }) => (
     <TableCell align="right" width="min">{euro(PRODUCTS.controller.price)}</TableCell>
     <TableCell width="min">1</TableCell>
     <TableCell align="right" width="min">
-      <Text format={{ fontWeight: "demibold" }}>{euro(PRODUCTS.controller.price)}</Text>
+      <Text inline format={{ fontWeight: "demibold" }}>{euro(PRODUCTS.controller.price)}</Text>
     </TableCell>
   </TableRow>
 );
@@ -661,7 +663,7 @@ export const Configurator = () => {
         <Box flex={1}>
           <Text variant="microcopy">Beispielkatalog · alle Daten erfunden · Preise netto</Text>
         </Box>
-        <Button size="sm" variant="secondary" onClick={() => go({ type: "reset" })}>
+        <Button variant="secondary" onClick={() => go({ type: "reset" })}>
           Zurücksetzen
         </Button>
       </Flex>

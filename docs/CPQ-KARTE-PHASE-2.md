@@ -7,7 +7,7 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 
 | Was | Wert |
 |---|---|
-| Build | 3, erfolgreich, ausgeliefert (Build 2 war die erste Fassung der Oberfläche) |
+| Build | 4, erfolgreich, ausgeliefert (Build 2 und 3 waren frühere Fassungen der Oberfläche) |
 | Karte | „Angebot konfigurieren“ zeigt jetzt den Konfigurator statt des Platzhalters |
 | Scopes, App, Tab | unverändert |
 
@@ -24,7 +24,7 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 | Punkt | Baustein |
 |---|---|
 | 1 Öffnet gefüllt | Ausgangszustand mit 8 Wallboxen, Edition Betrieb, 36 Monaten |
-| 2 Preis immer sichtbar | Drei Kacheln (`Tile` in `AutoGrid`) über jedem Schritt |
+| 2 Preis immer sichtbar | Drei Kacheln (`Tile`) in einer Zeile über jedem Schritt. Sie scrollen mit; fest stehende Bereiche kennen die Bausteine nicht |
 | 3 Gesperrtes bleibt sichtbar | Feld schreibgeschützt, `Tag` „Gesperrt“, Grund, Knopf „Auf Betrieb wechseln“ |
 | 4 Pflichtteile von selbst | Tabellenzeile mit `Tag` „Automatisch ergänzt“ und Begründung |
 | 5 Staffel als Fortschritt | `ProgressBar` mit Titel „Noch 2 Wallboxen bis 5 % Mengenrabatt“ und Stand „8 von 25“ |
@@ -74,13 +74,23 @@ angemeldeten Browser. Das Aussehen prüft Sven an Screenshots.
 | „Zurücksetzen“ rutscht in eine eigene Zeile und sieht aus wie Text | langer Hinweis, Umbruch erlaubt, Größe `xs` | kurzer Hinweis, kein Umbruch, Größe `sm` |
 | Überschriften der Abschnitte sehr groß | `Heading` kennt keine Stufen | Abschnittstitel als fetter Text; `Heading` nur für die Kennzahlen |
 
-Offen nach Build 3:
+### Befunde aus Build 3 (zweite Runde Screenshots) und was Build 4 ändert
 
-- ob das Mengenfeld ohne Beschriftung sauber in der Tabellenzeile sitzt,
-- ob die drei Kacheln nebeneinander stehen,
-- wie die Schritte Software, Service und Konditionen aussehen; davon gab es
-  noch keine Screenshots,
-- ob die Tabelle der Positionen im letzten Schritt passt.
+Software, Service, Schrittanzeige, Fortschrittsbalken und Rabattfeld sehen
+sauber aus. Die Tabelle der Positionen passt in die mittlere Spalte.
+
+| Befund | Ursache | Änderung |
+|---|---|---|
+| Kennzahlen stehen weiter zu zweit | `AutoGrid` hält die Spaltenbreite nicht wie angegeben ein | Zeile mit drei gleich breiten Spalten (`Flex` mit `Box flex={1}`) |
+| Gruppenzeilen der Positionstabelle haben Leerraum nach unten | `Text` als Absatz bringt Abstand mit | `Text inline` in allen Tabellenzellen |
+| „Zurücksetzen“ sieht aus wie Text | Größe `sm` | Standardgröße wie die Knöpfe unten |
+
+Offen nach Build 4:
+
+- ob die drei Kacheln jetzt nebeneinander stehen, auch bei schmalem Fenster,
+- wie die Zeilen der Mengentabelle im Schritt Hardware aussehen (Mengenfeld
+  ohne Beschriftung); davon gab es noch keinen Screenshot,
+- ob „Zurücksetzen“ als Knopf erkennbar ist.
 
 ## Prüfen im Test-Account (5 Minuten)
 
