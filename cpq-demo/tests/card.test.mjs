@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {
   createRenderer, React, textOf, plain,
   Accordion, Alert, Button, Checkbox, Heading, ProgressBar,
-  StepIndicator, StepperInput, TableRow, Tag, Text, TextArea, ToggleGroup,
+  StepIndicator, StepperInput, TableCell, TableRow, Tag, Text, TextArea, ToggleGroup,
 } from "./helpers.mjs";
 import { Configurator } from "../src/app/cards/cpq/Configurator.jsx";
 
@@ -48,8 +48,8 @@ describe("Erster Bildschirm", () => {
     assert.equal(c.stat("Einmalig"), "11.610 €");
     assert.equal(c.stat("Laufend pro Monat"), "103,04 €");
     assert.equal(c.stat("Vertragswert"), "15.319,44 €");
-    assert.equal(c.statNote("Vertragswert"), "322,56 € unter Listenpreis");
-    assert.equal(c.statNote("Laufend pro Monat"), "8 Ladepunkte · 36 Monate");
+    assert.equal(c.statNote("Vertragswert"), "322,56 € gespart");
+    assert.equal(c.statNote("Laufend pro Monat"), "für 36 Monate");
   });
 
   it("der Knopf sagt, was passiert", () => {
@@ -342,6 +342,10 @@ describe("Aufbau für die mittlere Spalte", () => {
     const c = open();
     const row = c.row(/Wallbox AC 11 kW/);
     assert.equal(row, "Wallbox AC 11 kW Ein Ladepunkt, Wandmontage 890 € 7.120 €");
+    // Feste Breite: Sonst drückt die Tabelle das Feld zusammen und die Zahl verschwindet.
+    const cell = c.byName(StepperInput, "quantity-ac11");
+    assert.equal(cell.props.value, 8);
+    assert.ok(c.r.findAll(TableCell).some((x) => x.props.width === 130), "Mengenspalte hat feste Breite");
     for (const input of c.r.findAll(StepperInput)) {
       assert.equal(input.props.label, "", "Beschriftung steht in der Spalte, nicht am Feld");
       assert.equal(input.props.description, undefined);

@@ -49,7 +49,8 @@ const Section = ({ title, hint, children }) => (
 );
 
 // Drei Kennzahlen als kompakte Kacheln in einer Zeile mit drei gleich breiten
-// Spalten. Statistics und AutoGrid stellen in der mittleren Spalte nur zwei
+// Spalten. Beschriftung und Zusatz bleiben kurz, sonst brechen sie um und
+// die Kacheln werden ungleich hoch. Statistics und AutoGrid stellen in der mittleren Spalte nur zwei
 // nebeneinander.
 const Stat = ({ id, label, value, note }) => (
   <Box flex={1}>
@@ -64,26 +65,26 @@ const Stat = ({ id, label, value, note }) => (
 );
 
 const Stats = ({ result }) => {
-  const { totals, counts, config } = result;
+  const { totals, config } = result;
   return (
     <Flex direction="row" gap="small" align="stretch">
       <Stat
         id="once"
         label="Einmalig"
         value={euro(totals.onceNet)}
-        note={totals.discountAmount > 0 ? `${euro(totals.discountAmount)} Rabatt` : "Hardware und Einrichtung"}
+        note={totals.discountAmount > 0 ? `${euro(totals.discountAmount)} Rabatt` : "Geräte, Service"}
       />
       <Stat
         id="monthly"
-        label="Laufend pro Monat"
+        label="Pro Monat"
         value={euro(totals.monthly, 2)}
-        note={`${plural(counts.chargePoints, "Ladepunkt", "Ladepunkte")} · ${config.termMonths} Monate`}
+        note={`für ${config.termMonths} Monate`}
       />
       <Stat
         id="contract"
         label="Vertragswert"
         value={euro(totals.contractValue)}
-        note={totals.savings > 0 ? `${euro(totals.savings)} unter Listenpreis` : "Listenpreis"}
+        note={totals.savings > 0 ? `${euro(totals.savings)} gespart` : "Listenpreis"}
       />
     </Flex>
   );
@@ -215,14 +216,19 @@ const Positions = ({ result }) => {
 
 // Mengen stehen in einer Tabelle: Name und Beschreibung bekommen die Breite,
 // das Mengenfeld bleibt schmal. Als Beschriftung des Felds dient die Spalte.
+// Feste Breiten in Pixeln für die drei rechten Spalten; den Rest bekommt die
+// Position. Mit width="min" drückt die Tabelle das Mengenfeld so weit
+// zusammen, dass die Zahl nicht mehr zu sehen ist.
+const COL = { price: 110, quantity: 130, total: 110 };
+
 const QuantityTable = ({ children }) => (
   <Table density="condensed">
     <TableHead>
       <TableRow>
         <TableHeader>Position</TableHeader>
-        <TableHeader align="right" width="min">Stückpreis</TableHeader>
-        <TableHeader width="min">Menge</TableHeader>
-        <TableHeader align="right" width="min">Summe</TableHeader>
+        <TableHeader align="right" width={COL.price}>Stückpreis</TableHeader>
+        <TableHeader width={COL.quantity}>Menge</TableHeader>
+        <TableHeader align="right" width={COL.total}>Summe</TableHeader>
       </TableRow>
     </TableHead>
     <TableBody>{children}</TableBody>
@@ -241,7 +247,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
           {lockedReason ? <Tag variant="default">Gesperrt</Tag> : null}
         </Flex>
       </TableCell>
-      <TableCell align="right" width="min">
+      <TableCell align="right" width={COL.price}>
         <Flex direction="column" gap="flush" align="end">
           <Text>{euro(line ? line.unitPrice : product.price)}</Text>
           {line && line.unitPrice < line.listPrice ? (
@@ -249,7 +255,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
           ) : null}
         </Flex>
       </TableCell>
-      <TableCell width="min">
+      <TableCell width={COL.quantity}>
         <StepperInput
           name={`quantity-${productKey}`}
           label=""
@@ -261,7 +267,7 @@ const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason })
           onChange={(next) => dispatch({ type: "setQuantity", key: productKey, value: next })}
         />
       </TableCell>
-      <TableCell align="right" width="min">
+      <TableCell align="right" width={COL.total}>
         <Text inline format={{ fontWeight: "demibold" }}>{line ? euro(line.total) : "–"}</Text>
       </TableCell>
     </TableRow>
@@ -278,9 +284,9 @@ const ControllerRow = ({ reasons }) => (
         <Text variant="microcopy">{reasons.join(" · ")}</Text>
       </Flex>
     </TableCell>
-    <TableCell align="right" width="min">{euro(PRODUCTS.controller.price)}</TableCell>
-    <TableCell width="min">1</TableCell>
-    <TableCell align="right" width="min">
+    <TableCell align="right" width={COL.price}>{euro(PRODUCTS.controller.price)}</TableCell>
+    <TableCell width={COL.quantity}>1</TableCell>
+    <TableCell align="right" width={COL.total}>
       <Text inline format={{ fontWeight: "demibold" }}>{euro(PRODUCTS.controller.price)}</Text>
     </TableCell>
   </TableRow>

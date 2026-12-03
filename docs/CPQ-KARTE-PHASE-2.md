@@ -7,7 +7,7 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 
 | Was | Wert |
 |---|---|
-| Build | 4, erfolgreich, ausgeliefert (Build 2 und 3 waren frühere Fassungen der Oberfläche) |
+| Build | 5, erfolgreich, ausgeliefert (Build 2 bis 4 waren frühere Fassungen der Oberfläche) |
 | Karte | „Angebot konfigurieren“ zeigt jetzt den Konfigurator statt des Platzhalters |
 | Scopes, App, Tab | unverändert |
 
@@ -85,18 +85,33 @@ sauber aus. Die Tabelle der Positionen passt in die mittlere Spalte.
 | Gruppenzeilen der Positionstabelle haben Leerraum nach unten | `Text` als Absatz bringt Abstand mit | `Text inline` in allen Tabellenzellen |
 | „Zurücksetzen“ sieht aus wie Text | Größe `sm` | Standardgröße wie die Knöpfe unten |
 
-Offen nach Build 4:
+### Befunde aus Build 4 (dritte Runde Screenshots) und was Build 5 ändert
 
-- ob die drei Kacheln jetzt nebeneinander stehen, auch bei schmalem Fenster,
-- wie die Zeilen der Mengentabelle im Schritt Hardware aussehen (Mengenfeld
-  ohne Beschriftung); davon gab es noch keinen Screenshot,
-- ob „Zurücksetzen“ als Knopf erkennbar ist.
+Die drei Kennzahlen stehen nebeneinander. Die Ergebnisansicht und die
+Schrittanzeige nach dem Erstellen sehen sauber aus. Das Mengenfeld ohne
+Beschriftung hält keine Leerzeile frei.
+
+| Befund | Ursache | Änderung |
+|---|---|---|
+| Im Mengenfeld ist die Zahl nicht zu sehen, nur die Pfeile | Spaltenbreite `min` drückt das Feld zusammen | Feste Breiten: Stückpreis 110, Menge 130, Summe 110 Pixel; den Rest bekommt die Position |
+| Beschreibungen in der Spalte Position brechen früh um | die Tabelle verteilte die Breite gleichmäßig | wie oben |
+| Kacheln ungleich hoch | Beschriftung und Zusatz brechen um | kürzere Texte: „Pro Monat“, „Geräte, Service“, „für 36 Monate“, „322,56 € gespart“ |
+
+Bleibt so: „Zurücksetzen“ erscheint als fetter Text ohne Rahmen. So stellt
+HubSpot die sekundäre Knopf-Variante dar; eine eigene Gestaltung ist mit den
+Bausteinen nicht möglich.
+
+Offen nach Build 5:
+
+- ob die Zahl im Mengenfeld jetzt sichtbar ist und 130 Pixel reichen,
+- ob die Kacheln gleich hoch sind.
 
 ## Prüfen im Test-Account (5 Minuten)
 
 Deal öffnen, Tab „Angebot konfigurieren“, Seite neu laden.
 
-1. Oben stehen 11.610 €, 103,04 € und 15.319,44 €.
+1. Oben stehen 11.610 €, 103,04 € und 15.319,44 €, im Mengenfeld der
+   Wallbox AC 11 kW steht 8.
 2. Schnelllader DC 50 kW auf 1: Hinweis erscheint, Controller nennt
    „bei Schnellladern Pflicht“.
 3. „Weiter zu Software“: Solar-Überschussladen ist gesperrt mit Grund.
