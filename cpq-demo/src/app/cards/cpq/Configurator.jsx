@@ -5,6 +5,7 @@ import React, { useReducer, useState } from "react";
 import {
   Accordion,
   Alert,
+  AutoGrid,
   Box,
   Button,
   Checkbox,
@@ -13,9 +14,6 @@ import {
   Heading,
   List,
   ProgressBar,
-  Statistics,
-  StatisticsItem,
-  StatisticsTrend,
   StepIndicator,
   StepperInput,
   Table,
@@ -45,53 +43,74 @@ const findLine = (result, key) =>
 
 const Section = ({ title, hint, children }) => (
   <Flex direction="column" gap="small">
-    <Heading>{title}</Heading>
+    {title ? <Text format={{ fontWeight: "bold" }}>{title}</Text> : null}
     {hint ? <Text variant="microcopy">{hint}</Text> : null}
     {children}
   </Flex>
 );
 
+// Drei Kennzahlen als kompakte Kacheln. Der Baustein Statistics stellt in der
+// mittleren Spalte nur zwei nebeneinander und braucht sehr viel Höhe.
+const Stat = ({ id, label, value, note }) => (
+  <Tile compact>
+    <Flex direction="column" gap="flush">
+      <Text variant="microcopy">{label}</Text>
+      <Heading testId={`stat-${id}`}>{value}</Heading>
+      <Text variant="microcopy" testId={`stat-${id}-note`}>{note}</Text>
+    </Flex>
+  </Tile>
+);
+
 const Stats = ({ result }) => {
   const { totals, counts, config } = result;
   return (
-    <Statistics>
-      <StatisticsItem label="Einmalig" number={euro(totals.onceNet)}>
-        {totals.discountAmount > 0 ? (
-          <StatisticsTrend direction="decrease" color="green" value={`${euro(totals.discountAmount)} Rabatt`} />
-        ) : (
-          <Text variant="microcopy">Hardware und Einrichtung</Text>
-        )}
-      </StatisticsItem>
-      <StatisticsItem label="Laufend pro Monat" number={euro(totals.monthly, 2)}>
-        <Text variant="microcopy">
-          {plural(counts.chargePoints, "Ladepunkt", "Ladepunkte")} · {config.termMonths} Monate
-        </Text>
-      </StatisticsItem>
-      <StatisticsItem label="Vertragswert" number={euro(totals.contractValue)}>
-        {totals.savings > 0 ? (
-          <StatisticsTrend direction="decrease" color="green" value={`${euro(totals.savings)} unter Listenpreis`} />
-        ) : (
-          <Text variant="microcopy">Listenpreis</Text>
-        )}
-      </StatisticsItem>
-    </Statistics>
+    <AutoGrid columnWidth={170} flexible gap="small">
+      <Stat
+        id="once"
+        label="Einmalig"
+        value={euro(totals.onceNet)}
+        note={totals.discountAmount > 0 ? `${euro(totals.discountAmount)} Rabatt` : "Hardware und Einrichtung"}
+      />
+      <Stat
+        id="monthly"
+        label="Laufend pro Monat"
+        value={euro(totals.monthly, 2)}
+        note={`${plural(counts.chargePoints, "Ladepunkt", "Ladepunkte")} · ${config.termMonths} Monate`}
+      />
+      <Stat
+        id="contract"
+        label="Vertragswert"
+        value={euro(totals.contractValue)}
+        note={totals.savings > 0 ? `${euro(totals.savings)} unter Listenpreis` : "Listenpreis"}
+      />
+    </AutoGrid>
   );
 };
 
-const TierProgress = ({ title, count, tiers, next, rate, one, many }) => (
-  <ProgressBar
-    title={`${title}: ${rate ? `aktuell ${percent(rate)}` : "noch kein Mengenrabatt"}`}
-    aria-label={title}
-    variant="success"
-    value={Math.min(count, tiers[tiers.length - 1].from)}
-    maxValue={tiers[tiers.length - 1].from}
-    valueDescription={
-      next
-        ? `Noch ${plural(next.missing, one, many)} bis ${percent(next.rate)} Mengenrabatt`
-        : "Höchste Staffel erreicht"
-    }
-  />
-);
+// Der Titel trägt den Anreiz, rechts steht der Stand. Beide bleiben kurz,
+// damit sie nicht gegeneinander umbrechen.
+const TierProgress = ({ label, count, tiers, next, rate, one, many }) => {
+  const top = tiers[tiers.length - 1].from;
+  return (
+    <Flex direction="column" gap="extra-small">
+      <ProgressBar
+        title={
+          next
+            ? `Noch ${plural(next.missing, one, many)} bis ${percent(next.rate)} Mengenrabatt`
+            : "Höchste Staffel erreicht"
+        }
+        aria-label={label}
+        variant="success"
+        value={Math.min(count, top)}
+        maxValue={top}
+        valueDescription={`${count} von ${top}`}
+      />
+      <Text variant="microcopy">
+        {label}: {rate ? `aktuell ${percent(rate)}` : "noch kein Mengenrabatt"}
+      </Text>
+    </Flex>
+  );
+};
 
 const RulesLog = ({ result, open, onToggle }) => {
   const rules = result.appliedRules;
@@ -192,37 +211,78 @@ const Positions = ({ result }) => {
 
 /* ---------- Schritt 1: Hardware ---------- */
 
-const QuantityRow = ({ productKey, value, max, result, dispatch, readOnly, lockedReason }) => {
+// Mengen stehen in einer Tabelle: Name und Beschreibung bekommen die Breite,
+// das Mengenfeld bleibt schmal. Als Beschriftung des Felds dient die Spalte.
+const QuantityTable = ({ children }) => (
+  <Table density="condensed">
+    <TableHead>
+      <TableRow>
+        <TableHeader>Position</TableHeader>
+        <TableHeader align="right" width="min">Stückpreis</TableHeader>
+        <TableHeader width="min">Menge</TableHeader>
+        <TableHeader align="right" width="min">Summe</TableHeader>
+      </TableRow>
+    </TableHead>
+    <TableBody>{children}</TableBody>
+  </Table>
+);
+
+const QuantityRow = ({ productKey, value, max, result, dispatch, lockedReason }) => {
   const product = PRODUCTS[productKey];
   const line = findLine(result, productKey);
-  const unitPrice = line ? line.unitPrice : product.price;
   return (
-    <Flex direction="row" gap="medium" align="end" justify="between">
-      <Box flex={1}>
+    <TableRow>
+      <TableCell>
+        <Flex direction="column" gap="flush">
+          <Text format={{ fontWeight: "demibold" }}>{product.name}</Text>
+          <Text variant="microcopy">{lockedReason ?? product.description}</Text>
+          {lockedReason ? <Tag variant="default">Gesperrt</Tag> : null}
+        </Flex>
+      </TableCell>
+      <TableCell align="right" width="min">
+        <Flex direction="column" gap="flush" align="end">
+          <Text>{euro(line ? line.unitPrice : product.price)}</Text>
+          {line && line.unitPrice < line.listPrice ? (
+            <Tag variant="success">−{percent(line.discountRate)}</Tag>
+          ) : null}
+        </Flex>
+      </TableCell>
+      <TableCell width="min">
         <StepperInput
           name={`quantity-${productKey}`}
-          label={product.name}
-          description={
-            lockedReason ?? `${product.description} · ${euro(unitPrice)} je Stück`
-          }
+          label=""
           min={0}
           max={max}
           value={value}
-          readOnly={readOnly}
+          readOnly={Boolean(lockedReason)}
           maxValueReachedTooltip={`Höchstens ${max}`}
           onChange={(next) => dispatch({ type: "setQuantity", key: productKey, value: next })}
         />
-      </Box>
-      <Flex direction="column" align="end" gap="flush">
-        {lockedReason ? <Tag variant="default">Gesperrt</Tag> : null}
-        {line && line.unitPrice < line.listPrice ? (
-          <Tag variant="success">−{percent(line.discountRate)}</Tag>
-        ) : null}
+      </TableCell>
+      <TableCell align="right" width="min">
         <Text format={{ fontWeight: "demibold" }}>{line ? euro(line.total) : "–"}</Text>
-      </Flex>
-    </Flex>
+      </TableCell>
+    </TableRow>
   );
 };
+
+const ControllerRow = ({ reasons }) => (
+  <TableRow>
+    <TableCell>
+      <Flex direction="column" gap="flush">
+        <Text format={{ fontWeight: "demibold" }}>{PRODUCTS.controller.name}</Text>
+        <Text variant="microcopy">{PRODUCTS.controller.description}</Text>
+        <Tag variant="info">Automatisch ergänzt</Tag>
+        <Text variant="microcopy">{reasons.join(" · ")}</Text>
+      </Flex>
+    </TableCell>
+    <TableCell align="right" width="min">{euro(PRODUCTS.controller.price)}</TableCell>
+    <TableCell width="min">1</TableCell>
+    <TableCell align="right" width="min">
+      <Text format={{ fontWeight: "demibold" }}>{euro(PRODUCTS.controller.price)}</Text>
+    </TableCell>
+  </TableRow>
+);
 
 const StepHardware = ({ result, dispatch }) => {
   const { config, counts, effective, locks, rates, progress, controllerReasons } = result;
@@ -237,12 +297,14 @@ const StepHardware = ({ result, dispatch }) => {
         title="Ladepunkte"
         hint="Lege fest, wie viele Ladepunkte der Standort bekommt. Pflichtteile ergänzt die Karte selbst."
       >
-        {row("ac11")}
-        {row("ac22")}
-        {row("dc50")}
-        {row("dc150")}
+        <QuantityTable>
+          {row("ac11")}
+          {row("ac22")}
+          {row("dc50")}
+          {row("dc150")}
+        </QuantityTable>
         <TierProgress
-          title="Mengenstaffel Wallboxen"
+          label="Mengenstaffel Wallboxen"
           count={counts.wallboxes}
           tiers={RULES.wallboxTiers}
           next={progress.wallbox}
@@ -252,30 +314,17 @@ const StepHardware = ({ result, dispatch }) => {
         />
       </Section>
       <Section title="Zubehör">
-        <QuantityRow
-          productKey="stand"
-          value={q.stand}
-          max={Math.max(counts.wallboxes, 0)}
-          result={result}
-          dispatch={dispatch}
-          readOnly={!locks.standAvailable}
-          lockedReason={locks.standAvailable ? null : "Erst wählbar, wenn eine Wallbox im Angebot ist."}
-        />
-        {effective.controller ? (
-          <Tile compact>
-            <Flex direction="row" justify="between" align="center" gap="medium">
-              <Flex direction="column" gap="flush">
-                <Flex direction="row" gap="small" align="center" wrap>
-                  <Text format={{ fontWeight: "demibold" }}>{PRODUCTS.controller.name}</Text>
-                  <Tag variant="info">Automatisch ergänzt</Tag>
-                </Flex>
-                <Text variant="microcopy">{PRODUCTS.controller.description}</Text>
-                <Text variant="microcopy">{controllerReasons.join(" · ")}</Text>
-              </Flex>
-              <Text format={{ fontWeight: "demibold" }}>{euro(PRODUCTS.controller.price)}</Text>
-            </Flex>
-          </Tile>
-        ) : null}
+        <QuantityTable>
+          <QuantityRow
+            productKey="stand"
+            value={q.stand}
+            max={counts.wallboxes}
+            result={result}
+            dispatch={dispatch}
+            lockedReason={locks.standAvailable ? null : "Erst wählbar, wenn eine Wallbox im Angebot ist."}
+          />
+          {effective.controller ? <ControllerRow reasons={controllerReasons} /> : null}
+        </QuantityTable>
         {counts.fastChargers > 0 ? (
           <Alert title="Schnelllader verändern das Angebot" variant="info">
             Installation und Wartung Premium sind jetzt Pflicht. Solar-Überschussladen ist nicht mehr wählbar.
@@ -318,11 +367,11 @@ const StepSoftware = ({ result, dispatch }) => {
   const { config, counts, effective, locks, rates, progress } = result;
   return (
     <Flex direction="column" gap="large">
-      <Section title="Edition" hint={`Die Edition gilt für alle ${plural(counts.chargePoints, "Ladepunkt", "Ladepunkte")}.`}>
+      <Section>
         <ToggleGroup
           toggleType="radioButtonList"
           name="edition"
-          label="Edition"
+          label={`Edition für alle ${plural(counts.chargePoints, "Ladepunkt", "Ladepunkte")}`}
           value={config.edition}
           options={Object.entries(EDITIONS).map(([value, key]) => ({
             value,
@@ -332,7 +381,7 @@ const StepSoftware = ({ result, dispatch }) => {
           onChange={(value) => dispatch({ type: "setEdition", value })}
         />
         <TierProgress
-          title="Mengenstaffel Software"
+          label="Mengenstaffel Software"
           count={counts.chargePoints}
           tiers={RULES.softwareTiers}
           next={progress.software}
@@ -400,7 +449,7 @@ const StepService = ({ result, dispatch }) => {
           {PRODUCTS.training.name}
         </Checkbox>
       </Section>
-      <Section title="Wartung">
+      <Section>
         <ToggleGroup
           toggleType="radioButtonList"
           name="maintenance"
@@ -460,11 +509,11 @@ const StepTerms = ({ result, dispatch }) => {
         : ["success", "Innerhalb der Grenze"];
   return (
     <Flex direction="column" gap="large">
-      <Section title="Laufzeit" hint="Der Nachlass gilt für Software und Wartung.">
+      <Section>
         <ToggleGroup
           toggleType="radioButtonList"
           name="term"
-          label="Laufzeit"
+          label="Laufzeit (Nachlass gilt für Software und Wartung)"
           inline
           value={String(config.termMonths)}
           options={Object.entries(RULES.terms).map(([months, rate]) => ({
@@ -475,24 +524,23 @@ const StepTerms = ({ result, dispatch }) => {
           onChange={(value) => dispatch({ type: "setTerm", value })}
         />
       </Section>
-      <Section title="Rabatt auf Einmalpreise">
-        <Flex direction="row" gap="medium" align="end">
+      <Section
+        title="Rabatt auf Einmalpreise"
+        hint={`Bis ${freeLimit} % darfst du selbst vergeben. Darüber entscheidet die Vertriebsleitung.`}
+      >
+        <Flex direction="row" gap="small" align="center">
           <StepperInput
             name="discount"
-            label="Rabatt in Prozent"
-            description={`Bis ${freeLimit} % darfst du selbst vergeben. Darüber entscheidet die Vertriebsleitung.`}
+            label=""
             min={0}
             max={max}
             value={config.discountPercent}
             maxValueReachedTooltip={`Höchstens ${max} %`}
             onChange={(value) => dispatch({ type: "setDiscount", value })}
           />
-          <Flex direction="column" gap="flush" align="start">
-            <Tag variant={level[0]}>{level[1]}</Tag>
-            {totals.discountAmount > 0 ? (
-              <Text variant="microcopy">entspricht {euro(totals.discountAmount)}</Text>
-            ) : null}
-          </Flex>
+          <Text>%</Text>
+          <Tag variant={level[0]}>{level[1]}</Tag>
+          {totals.discountAmount > 0 ? <Text>entspricht {euro(totals.discountAmount)}</Text> : null}
         </Flex>
         {approval.needed ? (
           <>
@@ -609,16 +657,18 @@ export const Configurator = () => {
 
   return (
     <Flex direction="column" gap="medium">
-      <Flex direction="row" justify="between" align="center" gap="small" wrap>
-        <Text variant="microcopy">Beispielkatalog Ladeinfrastruktur · alle Daten erfunden · Preise netto</Text>
-        <Button size="xs" variant="secondary" onClick={() => go({ type: "reset" })}>
+      <Flex direction="row" justify="between" align="center" gap="small">
+        <Box flex={1}>
+          <Text variant="microcopy">Beispielkatalog · alle Daten erfunden · Preise netto</Text>
+        </Box>
+        <Button size="sm" variant="secondary" onClick={() => go({ type: "reset" })}>
           Zurücksetzen
         </Button>
       </Flex>
       <StepIndicator
         stepNames={STEPS}
         currentStep={created ? STEPS.length : step}
-        variant="compact"
+        circleSize="sm"
         onClick={(index) => go({ type: "goto", step: index })}
       />
       <Stats result={result} />

@@ -64,7 +64,7 @@ cd cpq-demo
 npm test
 ```
 
-Erwartet in Phase 1: 49 Tests, 0 Fehler. Seit Phase 2 sind es 91. Node gibt dabei eine Warnung zum Modultyp aus;
+Erwartet in Phase 1: 49 Tests, 0 Fehler. Seit Phase 2 sind es 93. Node gibt dabei eine Warnung zum Modultyp aus;
 sie ist ohne Folgen.
 
 ## Zurücknehmen

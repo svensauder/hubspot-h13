@@ -7,7 +7,7 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 
 | Was | Wert |
 |---|---|
-| Build | 2, erfolgreich, ausgeliefert |
+| Build | 3, erfolgreich, ausgeliefert (Build 2 war die erste Fassung der Oberfläche) |
 | Karte | „Angebot konfigurieren“ zeigt jetzt den Konfigurator statt des Platzhalters |
 | Scopes, App, Tab | unverändert |
 
@@ -17,17 +17,17 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 | `cpq-demo/src/app/cards/cpq/state.js` | Zustand: Schritte, Lösungen mit einem Klick, Erstellen, Freigabe, Zurücksetzen |
 | `cpq-demo/src/app/cards/cpq/format.js` | Euro- und Prozentformat |
 | `cpq-demo/src/app/cards/cpq/pricing.js` | neu: `bundleOffer()` rechnet die Empfehlung |
-| `cpq-demo/tests/state.test.mjs`, `card.test.mjs` | 42 neue Tests, insgesamt 91 |
+| `cpq-demo/tests/state.test.mjs`, `card.test.mjs` | 44 neue Tests, insgesamt 93 |
 
 ## Wie die elf Punkte des Plans umgesetzt sind
 
 | Punkt | Baustein |
 |---|---|
 | 1 Öffnet gefüllt | Ausgangszustand mit 8 Wallboxen, Edition Betrieb, 36 Monaten |
-| 2 Preis immer sichtbar | `Statistics` mit drei Kennzahlen über jedem Schritt |
+| 2 Preis immer sichtbar | Drei Kacheln (`Tile` in `AutoGrid`) über jedem Schritt |
 | 3 Gesperrtes bleibt sichtbar | Feld schreibgeschützt, `Tag` „Gesperrt“, Grund, Knopf „Auf Betrieb wechseln“ |
-| 4 Pflichtteile von selbst | `Tile` mit `Tag` „Automatisch ergänzt“ und Begründung |
-| 5 Staffel als Fortschritt | `ProgressBar` mit „Noch 2 Wallboxen bis 5 % Mengenrabatt“ |
+| 4 Pflichtteile von selbst | Tabellenzeile mit `Tag` „Automatisch ergänzt“ und Begründung |
+| 5 Staffel als Fortschritt | `ProgressBar` mit Titel „Noch 2 Wallboxen bis 5 % Mengenrabatt“ und Stand „8 von 25“ |
 | 6 Eine Empfehlung mit Zahl | `Alert` (Tipp) mit Mehrpreis und Knopf „Paket übernehmen“ |
 | 7 „Warum dieser Preis?“ | `Accordion`, im letzten Schritt aufgeklappt |
 | 8 Rabatt als Ampel | `Tag` in drei Stufen, Pflichtfeld, Knopf wechselt zu „Zur Freigabe senden“ |
@@ -39,8 +39,11 @@ schreibt nicht nach HubSpot und liest keine Daten des Deals.
 
 Die Bausteine geben weniger Freiheit als das Mockup.
 
-- **Mengenzeilen.** Name, Beschreibung und Stückpreis stehen als Beschriftung
-  und Hilfetext am Mengenfeld, die Zeilensumme rechts daneben.
+- **Mengenzeilen.** Eine Tabelle mit den Spalten Position, Stückpreis, Menge
+  und Summe. Das Mengenfeld hat keine eigene Beschriftung; die Spalte „Menge“
+  übernimmt das.
+- **Kennzahlen.** Drei Kacheln statt des Bausteins `Statistics`, ohne
+  Trendpfeil.
 - **Edition, Wartung, Laufzeit** sind Auswahllisten mit Optionsfeldern. Der
   Preis steht in der Beschriftung der Option.
 - **Gesperrte Wartung.** Der Grund steht im Hilfetext der Option, ohne `Tag`.
@@ -52,20 +55,32 @@ Die Bausteine geben weniger Freiheit als das Mockup.
 
 ## Was geprüft ist und was nicht
 
-Geprüft, automatisch: Die 42 Tests klicken mit dem Test-Renderer von HubSpot
+Geprüft, automatisch: Die 44 Tests klicken mit dem Test-Renderer von HubSpot
 durch alle vier Schritte und das Demo-Drehbuch. Der Renderer lehnt alles ab,
 was kein HubSpot-Baustein ist. Der Build in HubSpot läuft durch; damit ist
 auch geklärt, dass der Unterordner `cards/cpq/` eingebunden wird.
 
 Nicht geprüft: wie die Karte im Browser aussieht. Diese Umgebung hat keinen
-angemeldeten Browser. Offen sind vor allem:
+angemeldeten Browser. Das Aussehen prüft Sven an Screenshots.
 
-- ob die Tabelle der Positionen in die mittlere Spalte passt (sonst wandert
-  sie laut Plan in ein seitliches Fenster),
-- ob die drei Kennzahlen nebeneinander stehen,
-- ob die Mengenfelder mit Summe rechts sauber in einer Zeile stehen,
-- ob die Schrittanzeige anklickbar ist und nach dem Erstellen alle vier
-  Schritte als erledigt zeigt.
+### Befunde aus Build 2 (Screenshots vom 03.12.2026) und was Build 3 ändert
+
+| Befund | Ursache | Änderung |
+|---|---|---|
+| Name und Beschreibung am Mengenfeld brechen nach jedem Wort um | `StepperInput` ist schmal, Beschriftung und Hilfetext bekommen nur seine Breite | Tabelle; Text steht in einer eigenen Spalte |
+| Kennzahlen stehen zu zweit und brauchen einen halben Bildschirm | `Statistics` stellt in der mittleren Spalte nur zwei nebeneinander | Drei kompakte Kacheln |
+| Titel und Wert des Fortschrittsbalkens brechen gegeneinander um | beide Texte lang | Titel trägt den Anreiz, rechts steht „8 von 25“, der aktuelle Satz darunter |
+| Schrittanzeige zeigt nur „Hardware“ | Variante `compact` | Standardvariante mit allen vier Namen |
+| „Zurücksetzen“ rutscht in eine eigene Zeile und sieht aus wie Text | langer Hinweis, Umbruch erlaubt, Größe `xs` | kurzer Hinweis, kein Umbruch, Größe `sm` |
+| Überschriften der Abschnitte sehr groß | `Heading` kennt keine Stufen | Abschnittstitel als fetter Text; `Heading` nur für die Kennzahlen |
+
+Offen nach Build 3:
+
+- ob das Mengenfeld ohne Beschriftung sauber in der Tabellenzeile sitzt,
+- ob die drei Kacheln nebeneinander stehen,
+- wie die Schritte Software, Service und Konditionen aussehen; davon gab es
+  noch keine Screenshots,
+- ob die Tabelle der Positionen im letzten Schritt passt.
 
 ## Prüfen im Test-Account (5 Minuten)
 
@@ -93,11 +108,12 @@ npm ci
 npm test
 ```
 
-Erwartet: 91 Tests, 0 Fehler.
+Erwartet: 93 Tests, 0 Fehler.
 
 ## Zurücknehmen
 
-Build 1 mit der leeren Karte wieder ausliefern:
+Build 1 mit der leeren Karte wieder ausliefern (Build 2 ist die erste Fassung
+der Oberfläche):
 
 ```bash
 cd cpq-demo

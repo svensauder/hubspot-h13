@@ -7,10 +7,12 @@ import assert from "node:assert/strict";
 
 import {
   createRenderer, React, textOf, plain,
-  Accordion, Alert, Button, Checkbox, ProgressBar, StatisticsItem, StatisticsTrend,
-  StepIndicator, StepperInput, TableRow, Tag, TextArea, Tile, ToggleGroup,
+  Accordion, Alert, Button, Checkbox, Heading, ProgressBar,
+  StepIndicator, StepperInput, TableRow, Tag, Text, TextArea, ToggleGroup,
 } from "./helpers.mjs";
 import { Configurator } from "../src/app/cards/cpq/Configurator.jsx";
+
+const STAT_IDS = { Einmalig: "once", "Laufend pro Monat": "monthly", Vertragswert: "contract" };
 
 const open = () => {
   const r = createRenderer("crm.record.tab");
@@ -28,7 +30,9 @@ const open = () => {
       b.trigger("onClick");
     },
     setQty: (key, value) => byName(StepperInput, `quantity-${key}`).trigger("onChange", value),
-    stat: (label) => plain(r.findAll(StatisticsItem).find((s) => s.props.label === label).props.number),
+    stat: (label) => textOf(r.findByTestId(Heading, `stat-${STAT_IDS[label]}`)),
+    statNote: (label) => textOf(r.findByTestId(Text, `stat-${STAT_IDS[label]}-note`)),
+    row: (pattern) => r.findAll(TableRow).map(textOf).find((t) => pattern.test(t)),
     alerts: () => r.findAll(Alert).map((a) => a.props.title),
     tags: () => r.findAll(Tag).map(textOf),
     step: () => r.find(StepIndicator).props.currentStep,
@@ -44,7 +48,8 @@ describe("Erster Bildschirm", () => {
     assert.equal(c.stat("Einmalig"), "11.610 €");
     assert.equal(c.stat("Laufend pro Monat"), "103,04 €");
     assert.equal(c.stat("Vertragswert"), "15.319,44 €");
-    assert.equal(plain(c.r.find(StatisticsTrend).props.value), "322,56 € unter Listenpreis");
+    assert.equal(c.statNote("Vertragswert"), "322,56 € unter Listenpreis");
+    assert.equal(c.statNote("Laufend pro Monat"), "8 Ladepunkte · 36 Monate");
   });
 
   it("der Knopf sagt, was passiert", () => {
@@ -61,10 +66,10 @@ describe("Erster Bildschirm", () => {
 
   it("der Controller erscheint von selbst, gekennzeichnet und begründet", () => {
     const c = open();
-    const tile = { text: textOf(c.r.find(Tile)) };
-    assert.match(tile.text, /Lastmanagement-Controller/);
-    assert.match(tile.text, /Automatisch ergänzt/);
-    assert.match(tile.text, /ab 5 Ladepunkten Pflicht/);
+    const row = c.row(/Lastmanagement-Controller/);
+    assert.match(row, /Automatisch ergänzt/);
+    assert.match(row, /ab 5 Ladepunkten Pflicht/);
+    assert.match(row, /1\.450 €/);
   });
 
   it("jeder Klick ändert die Kennzahlen sofort", () => {
@@ -79,16 +84,20 @@ describe("Schritt Hardware", () => {
   it("Staffel als Fortschritt: „Noch 2 Wallboxen bis 5 %“, dann Rabatt-Kennzeichen", () => {
     const c = open();
     const bar = () => c.r.find(ProgressBar);
-    assert.equal(plain(bar().props.valueDescription), "Noch 2 Wallboxen bis 5 % Mengenrabatt");
+    assert.equal(plain(bar().props.title), "Noch 2 Wallboxen bis 5 % Mengenrabatt");
+    assert.equal(bar().props.valueDescription, "8 von 25");
     assert.equal(bar().props.value, 8);
     assert.equal(bar().props.maxValue, 25);
+    assert.match(c.text(), /Mengenstaffel Wallboxen: noch kein Mengenrabatt/);
     c.setQty("ac11", 9);
-    assert.equal(plain(bar().props.valueDescription), "Noch 1 Wallbox bis 5 % Mengenrabatt");
+    assert.equal(plain(bar().props.title), "Noch 1 Wallbox bis 5 % Mengenrabatt");
     c.setQty("ac11", 10);
-    assert.equal(plain(bar().props.valueDescription), "Noch 15 Wallboxen bis 10 % Mengenrabatt");
+    assert.equal(plain(bar().props.title), "Noch 15 Wallboxen bis 10 % Mengenrabatt");
+    assert.match(c.text(), /Mengenstaffel Wallboxen: aktuell 5 %/);
     assert.ok(c.tags().includes("−5 %"));
     c.setQty("ac11", 40);
-    assert.equal(plain(bar().props.valueDescription), "Höchste Staffel erreicht");
+    assert.equal(bar().props.title, "Höchste Staffel erreicht");
+    assert.equal(bar().props.valueDescription, "40 von 25");
     assert.equal(bar().props.value, 25);
   });
 
@@ -99,8 +108,7 @@ describe("Schritt Hardware", () => {
     c.setQty("ac11", 0);
     c.setQty("dc50", 1);
     assert.equal(stand().props.readOnly, true);
-    assert.equal(stand().props.description, "Erst wählbar, wenn eine Wallbox im Angebot ist.");
-    assert.ok(c.tags().includes("Gesperrt"));
+    assert.match(c.row(/Standfuß/), /Erst wählbar, wenn eine Wallbox im Angebot ist\. Gesperrt/);
   });
 
   it("Schnelllader: Hinweis erscheint", () => {
@@ -162,7 +170,7 @@ describe("Schritt Software", () => {
 
   it("Staffel Software zählt Ladepunkte", () => {
     const c = atSoftware();
-    assert.equal(plain(c.r.find(ProgressBar).props.valueDescription), "Noch 12 Ladepunkte bis 10 % Mengenrabatt");
+    assert.equal(plain(c.r.find(ProgressBar).props.title), "Noch 12 Ladepunkte bis 10 % Mengenrabatt");
   });
 });
 
@@ -210,6 +218,7 @@ describe("Schritt Konditionen", () => {
     assert.deepEqual(term().props.options.map((o) => plain(`${o.label}: ${o.description}`)), [
       "12 Monate: Listenpreis", "36 Monate: 8 % Nachlass", "60 Monate: 15 % Nachlass",
     ]);
+    assert.equal(c.r.find(StepIndicator).props.variant, undefined, "alle Schrittnamen sichtbar");
     term().trigger("onChange", "60");
     assert.equal(term().props.value, "60");
     assert.equal(c.stat("Laufend pro Monat"), "95,20 €");
@@ -276,7 +285,7 @@ describe("Demo-Drehbuch", () => {
 
     // 2. Schnelllader: Controller, Installation, Wartung Premium, Modul gesperrt.
     c.setQty("dc50", 1);
-    assert.match(textOf(c.r.find(Tile)), /bei Schnellladern Pflicht/);
+    assert.match(c.row(/Lastmanagement-Controller/), /bei Schnellladern Pflicht/);
     c.click("Weiter zu Software");
     assert.equal(c.byName(Checkbox, "module-pv").props.readOnly, true);
     c.click("Weiter zu Service");
@@ -325,5 +334,22 @@ describe("Demo-Drehbuch", () => {
     c.click("Konfiguration ändern");
     assert.equal(c.step(), 3);
     assert.ok(c.button("Angebot erstellen"));
+  });
+});
+
+describe("Aufbau für die mittlere Spalte", () => {
+  it("Mengenfelder stehen in einer Tabelle, Name und Preis in eigenen Spalten", () => {
+    const c = open();
+    const row = c.row(/Wallbox AC 11 kW/);
+    assert.equal(row, "Wallbox AC 11 kW Ein Ladepunkt, Wandmontage 890 € 7.120 €");
+    for (const input of c.r.findAll(StepperInput)) {
+      assert.equal(input.props.label, "", "Beschriftung steht in der Spalte, nicht am Feld");
+      assert.equal(input.props.description, undefined);
+    }
+  });
+
+  it("der Kopf bleibt einzeilig: kurzer Hinweis und Zurücksetzen", () => {
+    const c = open();
+    assert.match(c.text(), /^Beispielkatalog · alle Daten erfunden · Preise netto Zurücksetzen/);
   });
 });
