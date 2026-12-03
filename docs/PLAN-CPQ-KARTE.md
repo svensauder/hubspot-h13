@@ -1,6 +1,9 @@
 # Plan: CPQ-Karte am Deal als Vorzeige-Beispiel
 
-Stand: 03.12.2026. Nur Plan, es ist nichts gebaut und nichts in HubSpot geändert.
+Stand: 03.12.2026. Phase 0 ist ausgeführt, siehe `docs/CPQ-KARTE-PHASE-0.md`.
+Die leere Karte ist im Test-Account 149288845 hochgeladen und installiert. Offen
+ist der Handgriff, sie als Tab am Deal zu platzieren. Im Portal 2368160 ist
+nichts geändert.
 Klickbares Mockup: `docs/mockups/cpq-karte-mockup.html`.
 
 ## Entscheidungen (von Sven am 03.12.2026)
@@ -148,12 +151,14 @@ Umgebung „HubSpot“. Grund: Die Umgebung „HubSpot“ ersetzt bei jedem Aufr
 Die CLI würde dort gegen das Starter-Portal laufen.
 
 - Erlaubte Hosts: `api.hubapi.com`, `developers.hubspot.com` (Entwicklerdoku).
+  Die Vorlagen der CLI von GitHub sind nicht erreichbar; das Projektgerüst
+  unter `cpq-demo/` ist von Hand angelegt.
 - Kein hinterlegter Schlüssel für Portal 2368160. `./scripts/snapshot.py`
   läuft dort deshalb nicht und wird in diesen Sessions ausgelassen.
 - Das Setup-Skript installiert die HubSpot-CLI 8.19.0.
 - Sven trägt in den Einstellungen der Umgebung zwei Variablen ein:
   `HUBSPOT_PERSONAL_ACCESS_KEY` und `HUBSPOT_ACCOUNT_ID` (ID des
-  Developer-Accounts). Die CLI liest beide mit der Option `--use-env`.
+  Developer-Test-Accounts, derzeit 149288845). Die CLI liest beide mit der Option `--use-env`.
 - Die Regeln aus `CLAUDE.md` gelten weiter. Im Developer-Account liegen nur
   erfundene Demo-Daten.
 

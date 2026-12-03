@@ -1,0 +1,10 @@
+{
+  "name": "cpq-demo-cards",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@hubspot/ui-extensions": "1.2.0",
+    "react": "18.3.1"
+  }
+}

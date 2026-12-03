@@ -1,0 +1,18 @@
+{
+  "uid": "cpq_demo_app",
+  "type": "app",
+  "config": {
+    "name": "CPQ-Demo Ladeinfrastruktur",
+    "description": "Vorzeige-Beispiel: Angebotskonfigurator am Deal mit erfundenem Katalog für Ladeinfrastruktur. Nur für Demo-Daten im Test-Account.",
+    "distribution": "private",
+    "auth": {
+      "type": "static",
+      "requiredScopes": ["crm.objects.deals.read"]
+    },
+    "permittedUrls": {
+      "fetch": [],
+      "iframe": [],
+      "img": []
+    }
+  }
+}

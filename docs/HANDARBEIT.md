@@ -103,3 +103,8 @@ in `AENDERUNGEN-2026-11-23.md`.
   (IDs in `AENDERUNGEN-2026-11-23.md`).
 - Die übrigen Entscheidungen aus `INVENTAR.md`, Abschnitt „Aufräum-Vorschläge“
   (Punkte 4 bis 7).
+
+## CPQ-Demo im Test-Account
+
+Die Handgriffe für die CPQ-Karte betreffen nur den Test-Account 149288845
+und stehen in `docs/CPQ-KARTE-PHASE-0.md`.

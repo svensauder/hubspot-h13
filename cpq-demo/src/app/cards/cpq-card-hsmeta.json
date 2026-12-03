@@ -1,0 +1,11 @@
+{
+  "uid": "cpq_card",
+  "type": "card",
+  "config": {
+    "name": "Angebot konfigurieren",
+    "description": "Konfigurator für Hardware, Software und Service mit Preisregeln. Beispielkatalog, alle Daten erfunden.",
+    "location": "crm.record.tab",
+    "entrypoint": "/app/cards/CpqCard.jsx",
+    "objectTypes": ["DEALS"]
+  }
+}
